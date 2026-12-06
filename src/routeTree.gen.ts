@@ -10,33 +10,277 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as CalendarRouteImport } from './routes/calendar'
+import { Route as CoursesRouteImport } from './routes/courses'
+import { Route as ExamPreparationRouteImport } from './routes/exam-preparation'
+import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
+import { Route as HelpRouteImport } from './routes/help'
+import { Route as LectureContentPracticeRouteImport } from './routes/lecture-content-practice'
+import { Route as LecturesRouteImport } from './routes/lectures'
+import { Route as LiveLectureRouteImport } from './routes/live-lecture'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as NotesRouteImport } from './routes/notes'
+import { Route as PracticeRouteImport } from './routes/practice'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SignupRouteImport } from './routes/signup'
+import { Route as VocabularyRouteImport } from './routes/vocabulary'
+import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as CoursesCourseIdRouteImport } from './routes/courses_.$courseId'
+import { Route as LecturesLectureIdRouteImport } from './routes/lectures_.$lectureId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
+  id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CalendarRoute = CalendarRouteImport.update({
+  id: '/calendar',
+  path: '/calendar',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CoursesRoute = CoursesRouteImport.update({
+  id: '/courses',
+  path: '/courses',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ExamPreparationRoute = ExamPreparationRouteImport.update({
+  id: '/exam-preparation',
+  path: '/exam-preparation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
+  id: '/forgot-password',
+  path: '/forgot-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const HelpRoute = HelpRouteImport.update({
+  id: '/help',
+  path: '/help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LectureContentPracticeRoute = LectureContentPracticeRouteImport.update({
+  id: '/lecture-content-practice',
+  path: '/lecture-content-practice',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LecturesRoute = LecturesRouteImport.update({
+  id: '/lectures',
+  path: '/lectures',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LiveLectureRoute = LiveLectureRouteImport.update({
+  id: '/live-lecture',
+  path: '/live-lecture',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotesRoute = NotesRouteImport.update({
+  id: '/notes',
+  path: '/notes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PracticeRoute = PracticeRouteImport.update({
+  id: '/practice',
+  path: '/practice',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VocabularyRoute = VocabularyRouteImport.update({
+  id: '/vocabulary',
+  path: '/vocabulary',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const CoursesCourseIdRoute = CoursesCourseIdRouteImport.update({
+  id: '/courses_/$courseId',
+  path: '/courses/$courseId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LecturesLectureIdRoute = LecturesLectureIdRouteImport.update({
+  id: '/lectures_/$lectureId',
+  path: '/lectures/$lectureId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/calendar': typeof CalendarRoute
+  '/courses': typeof CoursesRoute
+  '/exam-preparation': typeof ExamPreparationRoute
+  '/forgot-password': typeof ForgotPasswordRoute
+  '/help': typeof HelpRoute
+  '/lecture-content-practice': typeof LectureContentPracticeRoute
+  '/lectures': typeof LecturesRoute
+  '/live-lecture': typeof LiveLectureRoute
+  '/login': typeof LoginRoute
+  '/notes': typeof NotesRoute
+  '/practice': typeof PracticeRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/signup': typeof SignupRoute
+  '/vocabulary': typeof VocabularyRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
+  '/settings': typeof AuthenticatedSettingsRoute
+  '/courses/$courseId': typeof CoursesCourseIdRoute
+  '/lectures/$lectureId': typeof LecturesLectureIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/calendar': typeof CalendarRoute
+  '/courses': typeof CoursesRoute
+  '/exam-preparation': typeof ExamPreparationRoute
+  '/forgot-password': typeof ForgotPasswordRoute
+  '/help': typeof HelpRoute
+  '/lecture-content-practice': typeof LectureContentPracticeRoute
+  '/lectures': typeof LecturesRoute
+  '/live-lecture': typeof LiveLectureRoute
+  '/login': typeof LoginRoute
+  '/notes': typeof NotesRoute
+  '/practice': typeof PracticeRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/signup': typeof SignupRoute
+  '/vocabulary': typeof VocabularyRoute
+  '/dashboard': typeof AuthenticatedDashboardRoute
+  '/settings': typeof AuthenticatedSettingsRoute
+  '/courses/$courseId': typeof CoursesCourseIdRoute
+  '/lectures/$lectureId': typeof LecturesLectureIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/calendar': typeof CalendarRoute
+  '/courses': typeof CoursesRoute
+  '/exam-preparation': typeof ExamPreparationRoute
+  '/forgot-password': typeof ForgotPasswordRoute
+  '/help': typeof HelpRoute
+  '/lecture-content-practice': typeof LectureContentPracticeRoute
+  '/lectures': typeof LecturesRoute
+  '/live-lecture': typeof LiveLectureRoute
+  '/login': typeof LoginRoute
+  '/notes': typeof NotesRoute
+  '/practice': typeof PracticeRoute
+  '/reset-password': typeof ResetPasswordRoute
+  '/signup': typeof SignupRoute
+  '/vocabulary': typeof VocabularyRoute
+  '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/courses_/$courseId': typeof CoursesCourseIdRoute
+  '/lectures_/$lectureId': typeof LecturesLectureIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/calendar'
+    | '/courses'
+    | '/exam-preparation'
+    | '/forgot-password'
+    | '/help'
+    | '/lecture-content-practice'
+    | '/lectures'
+    | '/live-lecture'
+    | '/login'
+    | '/notes'
+    | '/practice'
+    | '/reset-password'
+    | '/signup'
+    | '/vocabulary'
+    | '/dashboard'
+    | '/settings'
+    | '/courses/$courseId'
+    | '/lectures/$lectureId'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/calendar'
+    | '/courses'
+    | '/exam-preparation'
+    | '/forgot-password'
+    | '/help'
+    | '/lecture-content-practice'
+    | '/lectures'
+    | '/live-lecture'
+    | '/login'
+    | '/notes'
+    | '/practice'
+    | '/reset-password'
+    | '/signup'
+    | '/vocabulary'
+    | '/dashboard'
+    | '/settings'
+    | '/courses/$courseId'
+    | '/lectures/$lectureId'
+  id:
+    | '__root__'
+    | '/'
+    | '/_authenticated'
+    | '/calendar'
+    | '/courses'
+    | '/exam-preparation'
+    | '/forgot-password'
+    | '/help'
+    | '/lecture-content-practice'
+    | '/lectures'
+    | '/live-lecture'
+    | '/login'
+    | '/notes'
+    | '/practice'
+    | '/reset-password'
+    | '/signup'
+    | '/vocabulary'
+    | '/_authenticated/dashboard'
+    | '/_authenticated/settings'
+    | '/courses_/$courseId'
+    | '/lectures_/$lectureId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  CalendarRoute: typeof CalendarRoute
+  CoursesRoute: typeof CoursesRoute
+  ExamPreparationRoute: typeof ExamPreparationRoute
+  ForgotPasswordRoute: typeof ForgotPasswordRoute
+  HelpRoute: typeof HelpRoute
+  LectureContentPracticeRoute: typeof LectureContentPracticeRoute
+  LecturesRoute: typeof LecturesRoute
+  LiveLectureRoute: typeof LiveLectureRoute
+  LoginRoute: typeof LoginRoute
+  NotesRoute: typeof NotesRoute
+  PracticeRoute: typeof PracticeRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
+  SignupRoute: typeof SignupRoute
+  VocabularyRoute: typeof VocabularyRoute
+  CoursesCourseIdRoute: typeof CoursesCourseIdRoute
+  LecturesLectureIdRoute: typeof LecturesLectureIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +292,174 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated': {
+      id: '/_authenticated'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/calendar': {
+      id: '/calendar'
+      path: '/calendar'
+      fullPath: '/calendar'
+      preLoaderRoute: typeof CalendarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/courses': {
+      id: '/courses'
+      path: '/courses'
+      fullPath: '/courses'
+      preLoaderRoute: typeof CoursesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/exam-preparation': {
+      id: '/exam-preparation'
+      path: '/exam-preparation'
+      fullPath: '/exam-preparation'
+      preLoaderRoute: typeof ExamPreparationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/forgot-password': {
+      id: '/forgot-password'
+      path: '/forgot-password'
+      fullPath: '/forgot-password'
+      preLoaderRoute: typeof ForgotPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/help': {
+      id: '/help'
+      path: '/help'
+      fullPath: '/help'
+      preLoaderRoute: typeof HelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lecture-content-practice': {
+      id: '/lecture-content-practice'
+      path: '/lecture-content-practice'
+      fullPath: '/lecture-content-practice'
+      preLoaderRoute: typeof LectureContentPracticeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lectures': {
+      id: '/lectures'
+      path: '/lectures'
+      fullPath: '/lectures'
+      preLoaderRoute: typeof LecturesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/live-lecture': {
+      id: '/live-lecture'
+      path: '/live-lecture'
+      fullPath: '/live-lecture'
+      preLoaderRoute: typeof LiveLectureRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notes': {
+      id: '/notes'
+      path: '/notes'
+      fullPath: '/notes'
+      preLoaderRoute: typeof NotesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/practice': {
+      id: '/practice'
+      path: '/practice'
+      fullPath: '/practice'
+      preLoaderRoute: typeof PracticeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vocabulary': {
+      id: '/vocabulary'
+      path: '/vocabulary'
+      fullPath: '/vocabulary'
+      preLoaderRoute: typeof VocabularyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/dashboard': {
+      id: '/_authenticated/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AuthenticatedDashboardRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/settings': {
+      id: '/_authenticated/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AuthenticatedSettingsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/courses_/$courseId': {
+      id: '/courses_/$courseId'
+      path: '/courses/$courseId'
+      fullPath: '/courses/$courseId'
+      preLoaderRoute: typeof CoursesCourseIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lectures_/$lectureId': {
+      id: '/lectures_/$lectureId'
+      path: '/lectures/$lectureId'
+      fullPath: '/lectures/$lectureId'
+      preLoaderRoute: typeof LecturesLectureIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+}
+
+const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+}
+
+const AuthenticatedRouteRouteWithChildren =
+  AuthenticatedRouteRoute._addFileChildren(AuthenticatedRouteRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  CalendarRoute: CalendarRoute,
+  CoursesRoute: CoursesRoute,
+  ExamPreparationRoute: ExamPreparationRoute,
+  ForgotPasswordRoute: ForgotPasswordRoute,
+  HelpRoute: HelpRoute,
+  LectureContentPracticeRoute: LectureContentPracticeRoute,
+  LecturesRoute: LecturesRoute,
+  LiveLectureRoute: LiveLectureRoute,
+  LoginRoute: LoginRoute,
+  NotesRoute: NotesRoute,
+  PracticeRoute: PracticeRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
+  SignupRoute: SignupRoute,
+  VocabularyRoute: VocabularyRoute,
+  CoursesCourseIdRoute: CoursesCourseIdRoute,
+  LecturesLectureIdRoute: LecturesLectureIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

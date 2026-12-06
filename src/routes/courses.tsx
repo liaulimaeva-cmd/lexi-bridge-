@@ -1,0 +1,10 @@
+
+import { createFileRoute } from "@tanstack/react-router";
+import { MyCourses } from "@/components/lexi/courses";
+import { pageHead } from "@/lib/sample-data";
+
+export const Route = createFileRoute("/courses")({
+  head: () =>
+    pageHead("My Courses", "Organize your lectures by course."),
+  component: MyCourses,
+});

@@ -1,0 +1,100 @@
+[
+  {
+    "capability": "code",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "schema",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "records",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "auth identities",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "authorization",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "uploaded file bytes",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "Gemini and Deepgram",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "public endpoints",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "callbacks",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "webhooks",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "schedules",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "secrets",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "cutover",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  },
+  {
+    "capability": "verification",
+    "source": "uploaded existing Lexi Bridge codebase",
+    "outcome": "audit and preserve in place; no database operations",
+    "status": "pending",
+    "next_action": "inspect and verify existing implementation"
+  }
+]

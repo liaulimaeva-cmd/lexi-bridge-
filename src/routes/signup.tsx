@@ -5,7 +5,7 @@ export const Route = createFileRoute("/signup")({
   head: () =>
     pageHead(
       "Sign Up",
-      "Create a Lexi Bridge student account. Account services are not yet connected.",
+      "Create your Lexi Bridge student account to save lectures and track learning progress.",
     ),
   component: Page,
 });

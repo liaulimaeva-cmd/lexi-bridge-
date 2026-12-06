@@ -115,7 +115,7 @@ export const getLecturePracticeSessions = createServerFn({
     const { data, error } = await context.supabase
       .from("lecture_practice_sessions")
       .select(
-        "id, course_id, lecture_id, presentation_id, practice_type, total_questions, correct_answers, created_at"
+        "id, course_id, lecture_id, presentation_id, practice_type, questions, answers, total_questions, correct_answers, created_at"
       )
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false });
@@ -274,13 +274,13 @@ export const saveLecturePracticeSession = createServerFn({
           lecture_id: data.lectureId,
           presentation_id: data.presentationId,
           practice_type: data.practiceType,
-          questions: data.questions as Json,
-          answers: data.answers as Json,
+          questions: data.questions as Json[],
+          answers: data.answers as Json[],
           total_questions: data.totalQuestions,
           correct_answers: data.correctAnswers,
         })
         .select(
-          "id, course_id, lecture_id, presentation_id, practice_type, total_questions, correct_answers, created_at",
+          "id, course_id, lecture_id, presentation_id, practice_type, questions, answers, total_questions, correct_answers, created_at",
         )
         .single();
 
@@ -499,8 +499,8 @@ export const saveExamSession = createServerFn({
           presentation_ids: data.presentationIds,
           topic: data.topic,
           difficulty: data.difficulty,
-          questions: data.questions as Json,
-          answers: data.answers as Json,
+          questions: data.questions as Json[],
+          answers: data.answers as Json[],
           total_questions: data.totalQuestions,
 correct_answers: data.correctAnswers,
 current_correct_answers: data.correctAnswers,
@@ -562,7 +562,7 @@ export const updateExamSessionReview = createServerFn({
     const { data: session, error } = await context.supabase
       .from("exam_sessions")
       .update({
-  answers: data.answers as Json,
+  answers: data.answers as Json[],
   current_correct_answers: data.correctAnswers,
 })
 .eq("id", data.sessionId)

@@ -22,6 +22,9 @@ import {
   getLecturePracticeSessions,
   saveLecturePracticeSession,
 } from "@/lib/practice.functions";
+import { CustomLearningInputs } from "./custom-learning-inputs";
+import { EducationalVisual } from "./educational-visual";
+import type { ExampleImage, EducationalVisual as Visual } from "@/lib/learning-tools";
 import type { Json } from "@/integrations/supabase/types";
 
 type Course = Awaited<ReturnType<typeof getMyCourses>>[number];
@@ -39,6 +42,7 @@ type PracticeType =
   | "application";
 
 type Question = {
+  visual?: Visual;
   question: string;
   options: string[];
   correctAnswer: string;
@@ -117,6 +121,11 @@ const [practiceLanguage, setPracticeLanguage] = useState("source");
     "easy" | "medium" | "hard"
   >("medium");
 
+  const [additionalInstructions, setAdditionalInstructions] = useState("");
+  const [exampleImages, setExampleImages] = useState<ExampleImage[]>([]);
+  const [includeVisuals, setIncludeVisuals] = useState(false);
+  const [questionCount, setQuestionCount] = useState(5);
+  const [reviewSession, setReviewSession] = useState<Session | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [answers, setAnswers] = useState<
     { answer: string; isCorrect: boolean }[]
@@ -219,7 +228,7 @@ const selectedPresentations =
       ? selectedLectures
       : selectedPresentations;
 
-  if (selectedMaterials.length === 0) {
+  if (selectedMaterials.length === 0 && !additionalInstructions.trim() && exampleImages.length === 0) {
     setError(
       sourceType === "lecture"
         ? "There are no lectures available for this selection."
@@ -258,7 +267,10 @@ const selectedPresentations =
               ),
             }),
         practiceType,
-        questionCount: 5,
+        questionCount,
+        additionalInstructions,
+        exampleImages,
+        includeVisuals,
         difficulty,
         practiceLanguage,
       },
@@ -519,6 +531,9 @@ async function saveCompletedSession(
                 </select>
               </div>
 
+              <div className="field mb-5"><label htmlFor="practice-count">Number of questions</label><select id="practice-count" value={questionCount} onChange={(e) => setQuestionCount(Number(e.target.value))}>{[3,5,10].map((count) => <option key={count} value={count}>{count}</option>)}</select></div>
+              <div className="field mb-5"><label htmlFor="practice-instructions">Custom Practice Requirements</label><textarea id="practice-instructions" value={additionalInstructions} onChange={(e) => setAdditionalInstructions(e.target.value)} maxLength={4000} rows={4} placeholder="Topic, learning objectives, lecturer requirements or example question style…" /></div>
+              <CustomLearningInputs images={exampleImages} onImagesChange={setExampleImages} includeVisuals={includeVisuals} onVisualsChange={setIncludeVisuals} disabled={generating} />
               <div className="field mb-5">
                 <label htmlFor="practice-difficulty">Difficulty</label>
                 <select
@@ -555,9 +570,9 @@ async function saveCompletedSession(
   onClick={() => void startPractice()}
   disabled={
     generating ||
-    (sourceType === "lecture"
+    (!additionalInstructions.trim() && exampleImages.length === 0 && (sourceType === "lecture"
       ? selectedLectures.length === 0
-      : selectedPresentations.length === 0)
+      : selectedPresentations.length === 0))
   }
 >
   <Sparkles size={16} />
@@ -663,6 +678,7 @@ async function saveCompletedSession(
                 {currentQuestion.question}
               </h2>
 
+              <EducationalVisual visual={currentQuestion.visual} />
               {practiceType === "multiple_choice" ||
               practiceType === "true_false" ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full min-w-0">
@@ -695,7 +711,7 @@ async function saveCompletedSession(
               )}
 
               {revealed && (
-                <div className="panel mt-5">
+                <div className="border-t pt-5 mt-5">
                   <p className="font-semibold mb-2">Suggested answer</p>
                   <p>{currentQuestion.correctAnswer}</p>
 
@@ -754,6 +770,7 @@ async function saveCompletedSession(
             </div>
           ) : null}
 
+          {reviewSession && <section className="mt-6 space-y-5"><div className="flex justify-between items-center gap-3"><h2>Practice Review</h2><Button variant="outline" size="sm" onClick={() => setReviewSession(null)}>Close review</Button></div>{(Array.isArray(reviewSession.questions) ? reviewSession.questions as unknown as Question[] : []).map((question, index) => <article className="border-b pb-5" key={index}><h3>{index + 1}. {question.question}</h3><EducationalVisual visual={question.visual} /><p className="mt-3"><strong>Suggested answer:</strong> {question.correctAnswer}</p><p className="sub">{question.explanation}</p></article>)}</section>}
           <div className="panel mt-6">
             <div className="flex items-center justify-between gap-3 mb-5">
               <div className="flex items-center gap-3">
@@ -827,6 +844,7 @@ async function saveCompletedSession(
                           <p className="small mt-2">
                             {formatSessionDate(session.created_at)}
                           </p>
+                          <Button className="mt-3" variant="outline" size="sm" onClick={() => setReviewSession(session)}>Review session</Button>
                         </div>
 
                         <div className="text-right">

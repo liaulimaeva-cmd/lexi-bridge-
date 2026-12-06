@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Practice } from "@/components/lexi/practice";
 import { pageHead } from "@/lib/sample-data";
 
-export const Route = createFileRoute("/practice")({
+export const Route = createFileRoute("/_authenticated/practice")({
   head: () =>
     pageHead(
       "Vocabulary Practice",

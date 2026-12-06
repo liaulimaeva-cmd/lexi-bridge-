@@ -20,7 +20,9 @@ import {
   uploadPresentation,
   deletePresentation,
 } from "@/lib/lectures.functions";
-import { supabase } from "@/integrations/supabase/client"; 
+import { supabase } from "@/integrations/supabase/client";
+import { presentationError as validatePresentation, isDuplicatePresentation } from "@/lib/learning-tools";
+import { uploadPresentationBytes } from "@/lib/presentation-upload"; 
 
 type Course = Awaited<ReturnType<typeof getMyCourseById>>;
 type CourseLecture =
@@ -28,7 +30,7 @@ type CourseLecture =
 type CoursePresentation =
   Awaited<ReturnType<typeof getMyCoursePresentations>>[number];
 
-export const Route = createFileRoute("/courses_/$courseId")({
+export const Route = createFileRoute("/_authenticated/courses_/$courseId")({
   head: () =>
     pageHead("Course", "View your course lectures and presentations."),
   component: CoursePage,
@@ -48,6 +50,7 @@ const [deletingPresentationId, setDeletingPresentationId] = useState<
   string | null
 >(null);
 const [presentationError, setPresentationError] = useState("");
+  const [uploadStatuses, setUploadStatuses] = useState<{ name: string; progress: number; status: string; error?: string }[]>([]);
   useEffect(() => {
     const loadCourse = async () => {
       try {
@@ -113,29 +116,24 @@ const handlePresentationUpload = async (
 
   setPresentationError("");
 
-  const validFiles: File[] = [];
+  const validFiles: { file: File; index: number }[] = [];
   const errors: string[] = [];
-
-  for (const file of files) {
-    const extension = file.name.split(".").pop()?.toLowerCase();
-
-    if (!extension || !["pdf", "ppt", "pptx"].includes(extension)) {
-      errors.push(`${file.name}: unsupported file format.`);
-      continue;
+  const seen: { file_name: string; file_size: number | null }[] = [...presentations];
+  const statuses = files.map((file, index) => {
+    const invalid = validatePresentation(file);
+    const duplicate = isDuplicatePresentation(file, seen);
+    if (invalid || duplicate) {
+      const message = invalid || "Already uploaded, or repeated in this selection.";
+      errors.push(`${file.name}: ${message}`);
+      return { name: file.name, progress: 0, status: duplicate ? "Skipped duplicate" : "Failed", error: message };
     }
-
-    if (file.size > 20 * 1024 * 1024) {
-      errors.push(`${file.name}: file exceeds 20 MB.`);
-      continue;
-    }
-
-    validFiles.push(file);
-  }
-
-  if (validFiles.length === 0) {
-    setPresentationError(errors.join("\n"));
-    return;
-  }
+    seen.push({ file_name: file.name, file_size: file.size });
+    validFiles.push({ file, index });
+    return { name: file.name, progress: 0, status: "Queued" };
+  });
+  setUploadStatuses(statuses);
+  const updateStatus = (index: number, patch: Partial<(typeof statuses)[number]>) => setUploadStatuses((current) => current.map((item, i) => i === index ? { ...item, ...patch } : item));
+  if (validFiles.length === 0) { setPresentationError(errors.join("\n")); return; }
 
   try {
     setIsUploading(true);
@@ -155,8 +153,10 @@ const handlePresentationUpload = async (
 
     let successfulUploads = 0;
 
-    for (const file of validFiles) {
+    for (const { file, index } of validFiles) {
+      let uploadedPath: string | null = null;
       try {
+        updateStatus(index, { status: "Uploading" });
         const extension = file.name.split(".").pop()?.toLowerCase();
 
         if (!extension) continue;
@@ -171,14 +171,9 @@ const handlePresentationUpload = async (
         const mimeType =
           file.type || mimeTypes[extension] || "application/octet-stream";
 
-        const { error: uploadError } = await supabase.storage
-          .from("lecture-presentations")
-          .upload(storagePath, file, {
-            upsert: false,
-            contentType: mimeType,
-          });
-
-        if (uploadError) throw uploadError;
+        await uploadPresentationBytes(storagePath, file, mimeType, (progress) => updateStatus(index, { progress }));
+        uploadedPath = storagePath;
+        updateStatus(index, { status: "Processing", progress: 100 });
 
         await uploadPresentation({
           data: {
@@ -191,7 +186,10 @@ const handlePresentationUpload = async (
         });
 
         successfulUploads++;
+        updateStatus(index, { status: "Complete", progress: 100 });
       } catch (error) {
+        updateStatus(index, { status: "Failed", error: error instanceof Error ? error.message : "Upload failed." });
+        if (uploadedPath) await supabase.storage.from("lecture-presentations").remove([uploadedPath]);
         console.error(`Presentation upload failed: ${file.name}`, error);
 
         errors.push(
@@ -340,6 +338,43 @@ const handleDeletePresentation = async (presentationId: string) => {
           </div>
         </div>
 
+        <section className="panel">
+          <h2>Course Lectures</h2>
+          {lectures.length === 0 ? (
+            <p className="sub mt-4 text-sm">
+              No lectures have been added to this course yet.
+            </p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {lectures.map((lecture) => (
+                <div
+                  key={lecture.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3"
+                >
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground">
+                      {lecture.title}
+                    </p>
+                    <p className="sub mt-1 text-xs">
+                      {lecture.lecture_language} ·{" "}
+                      {new Date(lecture.created_at).toLocaleDateString()}
+                    </p>
+                  </div>
+
+                  <Button asChild variant="outline" size="sm">
+                    <Link
+                      to="/lectures/$lectureId"
+                      params={{ lectureId: lecture.id }}
+                    >
+                      Open
+                    </Link>
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
         
 <section className="panel">
   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -376,6 +411,8 @@ const handleDeletePresentation = async (presentationId: string) => {
     </div>
   </div>
 
+  {uploadStatuses.length > 0 && <div className="mt-4" aria-live="polite">{uploadStatuses.map((item, index) => <div className="upload-status" key={index}><div className="flex flex-wrap justify-between gap-2 text-sm"><span className="break-all">{item.name}</span><span>{item.status}{item.status === "Uploading" ? ` · ${item.progress}%` : ""}</span></div><progress value={item.progress} max={100} aria-label={`${item.name} upload progress`} />{item.error && <p className="text-destructive text-xs mt-1">{item.error}</p>}</div>)}</div>}
+
   {presentationError && (
     <p
       className="mt-3 whitespace-pre-line text-sm text-destructive"
@@ -386,49 +423,6 @@ const handleDeletePresentation = async (presentationId: string) => {
   )}
 
 
-          {lectures.length === 0 ? (
-            <p className="sub mt-4 text-sm">
-              No lectures have been added to this course yet.
-            </p>
-          ) : (
-            <div className="mt-4 space-y-3">
-              {lectures.map((lecture) => (
-                <div
-                  key={lecture.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border bg-white p-3"
-                >
-                  <div className="min-w-0">
-                    <p className="font-medium text-[#594653]">
-                      {lecture.title}
-                    </p>
-                    <p className="sub mt-1 text-xs">
-                      {lecture.lecture_language} ·{" "}
-                      {new Date(lecture.created_at).toLocaleDateString()}
-                    </p>
-                  </div>
-
-                  <Button asChild variant="outline" size="sm">
-                    <Link
-                      to="/lectures/$lectureId"
-                      params={{ lectureId: lecture.id }}
-                    >
-                      Open
-                    </Link>
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="panel">
-          <div className="flex items-center justify-between gap-3">
-            <h2>Course Presentations</h2>
-            <span className="sub text-sm">
-              {presentations.length} total
-            </span>
-          </div>
-
           {presentations.length === 0 ? (
             <p className="sub mt-4 text-sm">
               No presentations have been uploaded to this course yet.
@@ -438,14 +432,14 @@ const handleDeletePresentation = async (presentationId: string) => {
               {presentations.map((presentation) => (
                 <div
                   key={presentation.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border bg-white p-3"
+                  className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3"
                 >
                   <div className="flex min-w-0 items-center gap-3">
                     <FileText
-                      className="shrink-0 text-[#b77996]"
+                      className="shrink-0 text-primary"
                       size={20}
                     />
-                    <span className="break-all text-sm text-[#594653]">
+                    <span className="break-all text-sm text-foreground">
                       {presentation.file_name}
                     </span>
                   </div>

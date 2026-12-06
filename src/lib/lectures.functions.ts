@@ -973,7 +973,7 @@ item["context"] === selected.context
       const { error: updateError } = await context.supabase
         .from("lectures")
         .update({
-  academic_terms: remainingTerms as import("@/integrations/supabase/types").Json,
+  academic_terms: remainingTerms as import("@/integrations/supabase/types").Json[],
 })
         .eq("id", lectureId)
         .eq("user_id", context.userId);
@@ -1732,8 +1732,8 @@ export const saveExamSession = createServerFn({
           user_id: context.userId,
           course_id: data.courseId,
           lecture_ids: data.lectureIds,
-          questions: data.questions as Json,
-          answers: data.answers as Json,
+          questions: data.questions as Json[],
+          answers: data.answers as Json[],
           total_questions: data.totalQuestions,
           correct_answers: data.correctAnswers,
         })

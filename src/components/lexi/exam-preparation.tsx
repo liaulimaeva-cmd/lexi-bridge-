@@ -28,6 +28,9 @@ import {
   saveExamSession,
   updateExamSessionReview,
 } from "@/lib/practice.functions";
+import { CustomLearningInputs } from "./custom-learning-inputs";
+import { EducationalVisual } from "./educational-visual";
+import { examDeadline, remainingExamSeconds, examExpired, type ExampleImage, type EducationalVisual as Visual } from "@/lib/learning-tools";
 import type { Json } from "@/integrations/supabase/types";
 
 type Course = Awaited<ReturnType<typeof getMyCourses>>[number];
@@ -67,6 +70,7 @@ type MatchingPair = {
 };
 
 type Question = {
+  visual?: Visual;
   type: QuestionType;
   question: string;
   options?: string[];
@@ -286,6 +290,15 @@ export function ExamPreparation() {
   ]);
 
   const [additionalInstructions, setAdditionalInstructions] = useState("");
+  const [exampleImages, setExampleImages] = useState<ExampleImage[]>([]);
+  const [includeVisuals, setIncludeVisuals] = useState(false);
+  const [timedMode, setTimedMode] = useState(false);
+  const [durationMinutes, setDurationMinutes] = useState(60);
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [timeExpired, setTimeExpired] = useState(false);
+  const expiryHandled = useRef(false);
+  const expireExam = useRef<() => void>(() => undefined);
 
   const [questions, setQuestions] = useState<Question[]>([]);
   const [examLectureIds, setExamLectureIds] = useState<string[]>([]);
@@ -513,6 +526,7 @@ export function ExamPreparation() {
   const answeredCount = answers.filter((answer) => answer?.trim()).length;
 
   function resetExam() {
+    setDeadline(null); setRemainingSeconds(null); setTimeExpired(false); expiryHandled.current = false;
     setQuestions([]);
     setExamLectureIds([]);
     setExamPresentationIds([]);
@@ -630,7 +644,7 @@ export function ExamPreparation() {
       selectedLectureIds.length === 0 &&
       selectedPresentationIds.length === 0 &&
       !cleanTopic &&
-      !selectedCourseId
+      !selectedCourseId && !additionalInstructions.trim() && exampleImages.length === 0
     ) {
       setError(
         "Please select a course, lecture, presentation, or enter a topic.",
@@ -669,14 +683,20 @@ export function ExamPreparation() {
           examLanguage,
           questionTypes: selectedQuestionTypes,
           additionalInstructions: additionalInstructions.trim(),
+          exampleImages,
+          includeVisuals,
         },
       });
 
       setQuestions(result.questions as Question[]);
+      const fixedDeadline = examDeadline(timedMode, durationMinutes, Date.now());
+      setDeadline(fixedDeadline);
+      setRemainingSeconds(remainingExamSeconds(fixedDeadline, Date.now()));
+      expiryHandled.current = false;
       setExamLectureIds(result.lectureIds);
       setExamPresentationIds([...selectedPresentationIds]);
       setExamCourseId(result.courseId ?? selectedCourseId ?? null);
-      setExamTopic(cleanTopic);
+      setExamTopic(cleanTopic || additionalInstructions.trim() || (exampleImages.length ? "Custom exam from image examples" : ""));
       setExamDifficulty(difficulty);
       setExamLanguageUsed(
         result.examLanguage ?? result.lectureLanguage ?? "",
@@ -730,8 +750,9 @@ export function ExamPreparation() {
     return pairs.every((pair) => Boolean(selected[pair.left]));
   }
 
-  async function submitExam() {
-    if (
+  async function submitExam(expired = false) {
+    if (submitted || saving) return;
+    if (!expired && (
       questions.some((question, index) => {
         const answer = answers[index] ?? "";
         return (
@@ -739,15 +760,34 @@ export function ExamPreparation() {
           !isMatchingComplete(question, answer)
         );
       })
-    ) {
+    )) {
       setError("Please answer every question before submitting.");
       return;
     }
 
     setError("");
     setSubmitted(true);
-    await saveCompletedExam(answers);
+    if (expired) setTimeExpired(true);
+    await saveCompletedExam(questions.map((_, index) => answers[index] ?? ""));
   }
+
+  useEffect(() => { expireExam.current = () => { void submitExam(true); }; });
+  useEffect(() => {
+    if (deadline === null || submitted || questions.length === 0) return;
+    const tick = () => {
+      const now = Date.now();
+      setRemainingSeconds(remainingExamSeconds(deadline, now));
+      if (examExpired(deadline, now) && !expiryHandled.current) {
+        expiryHandled.current = true;
+        expireExam.current();
+      }
+    };
+    tick();
+    const interval = window.setInterval(tick, 250);
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", tick);
+    return () => { window.clearInterval(interval); window.removeEventListener("focus", tick); document.removeEventListener("visibilitychange", tick); };
+  }, [deadline, submitted, questions.length]);
 
   async function saveCompletedExam(completedAnswers: string[]) {
     if (saving || saved || questions.length === 0) return;
@@ -1164,6 +1204,11 @@ export function ExamPreparation() {
                   <h3 className="font-semibold">Exam Settings</h3>
                 </div>
 
+                <fieldset className="field mb-5">
+                  <legend className="font-semibold text-sm mb-3">Exam timing</legend>
+                  <div className="flex gap-3"><Button type="button" variant={!timedMode ? "secondary" : "outline"} onClick={() => setTimedMode(false)}>Untimed</Button><Button type="button" variant={timedMode ? "secondary" : "outline"} onClick={() => setTimedMode(true)}><Clock size={16} />Timed</Button></div>
+                  {timedMode && <><label htmlFor="exam-duration">Duration (minutes)</label><input id="exam-duration" type="number" min={1} max={240} value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))} /></>}
+                </fieldset>
                 <div className="field mb-5">
                   <label htmlFor="exam-language">Exam language</label>
                   <p className="sub text-sm mb-2">
@@ -1309,6 +1354,7 @@ export function ExamPreparation() {
                 </div>
               </div>
 
+              <CustomLearningInputs images={exampleImages} onImagesChange={setExampleImages} includeVisuals={includeVisuals} onVisualsChange={setIncludeVisuals} disabled={generating} />
               <div className="small mb-4 space-y-1">
                 <p>{selectedLectures.length} lecture(s) selected</p>
                 <p>
@@ -1337,7 +1383,8 @@ export function ExamPreparation() {
                   (selectedLectureIds.length === 0 &&
                     selectedPresentationIds.length === 0 &&
                     !topic.trim() &&
-                    !selectedCourseId)
+                    !selectedCourseId && !additionalInstructions.trim() && exampleImages.length === 0) ||
+                  (timedMode && (!Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 240))
                 }
               >
                 <Sparkles size={16} />
@@ -1375,6 +1422,7 @@ export function ExamPreparation() {
                 />
               </div>
 
+              {remainingSeconds !== null && <div className={`exam-countdown ${remainingSeconds <= 60 ? "urgent" : ""}`} role="timer" aria-label="Remaining exam time"><span className="flex items-center gap-2"><Clock size={17} />Time remaining</span><strong>{Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, "0")}</strong></div>}
               <div className="space-y-7">
                 {questions.map((question, index) => (
                   <div
@@ -1401,7 +1449,9 @@ export function ExamPreparation() {
                     <h3 className="font-semibold mb-4 whitespace-pre-wrap">
                       {question.question}
                     </h3>
+                    <EducationalVisual visual={question.visual} />
 
+                    <EducationalVisual visual={question.visual} />
                     {renderQuestionInput(question, index)}
                   </div>
                 ))}
@@ -1445,7 +1495,7 @@ export function ExamPreparation() {
                 </div>
 
                 <h2 className="text-2xl font-semibold mb-2">
-                  Exam completed!
+                  {timeExpired ? "Time is up — exam completed!" : "Exam completed!"}
                 </h2>
 
                 <p className="sub">

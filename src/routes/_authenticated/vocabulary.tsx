@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Vocabulary } from "@/components/lexi/vocabulary";
 import { pageHead } from "@/lib/sample-data";
-export const Route = createFileRoute("/vocabulary")({
+export const Route = createFileRoute("/_authenticated/vocabulary")({
   head: () =>
     pageHead(
       "My Vocabulary",

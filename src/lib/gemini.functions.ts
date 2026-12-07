@@ -1071,7 +1071,6 @@ export type LecturePracticeQuestion = {
   options: string[];
   correctAnswer: string;
   explanation: string;
-  visual?: EducationalVisual;
 };
 
 

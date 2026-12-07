@@ -42,9 +42,10 @@ export function decryptApiKey(encryptedValue: string): string {
     throw new Error("Invalid encrypted API key format.");
   }
 
-  const iv = parts[0]!;
-  const authTag = parts[1]!;
-  const encrypted = parts[2]!;
+  const [iv, authTag, encrypted] = parts;
+  if (!iv || !authTag || !encrypted) {
+    throw new Error("Invalid encrypted API key format.");
+  }
 
   const decipher = createDecipheriv(
     ALGORITHM,

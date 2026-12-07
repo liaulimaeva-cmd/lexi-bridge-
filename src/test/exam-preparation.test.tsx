@@ -1,0 +1,57 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ExamPreparation } from "@/components/lexi/exam-preparation";
+
+const mocks = vi.hoisted(() => ({ generate: vi.fn(), save: vi.fn() }));
+vi.mock("@/components/lexi/shell", () => ({ Shell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
+vi.mock("@/lib/lectures.functions", () => ({ getMyCourses: async () => [], getMyLectures: async () => [], getMyPresentations: async () => [], uploadPresentation: vi.fn() }));
+vi.mock("@/lib/gemini.functions", () => ({ generateMockExam: mocks.generate }));
+vi.mock("@/lib/practice.functions", () => ({ getExamSessions: async () => [], saveExamSession: mocks.save, updateExamSessionReview: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
+
+async function startExam(timed: boolean) {
+  mocks.generate.mockResolvedValue({ questions: [{ type: "multiple_choice", question: "Which sample is larger?", options: ["A", "B", "C", "D"], correctAnswer: "B", explanation: "B has the largest count.", visual: { kind: "bar", title: "Sample counts", labels: ["A", "B"], values: [12,30] } }], lectureIds: [], courseId: null, examLanguage: "English" });
+  mocks.save.mockResolvedValue({ session: { id: "saved-exam" } });
+  render(<ExamPreparation />);
+  await screen.findByLabelText("3. Based on Topic");
+  fireEvent.change(screen.getByLabelText("3. Based on Topic"), { target: { value: "Comparing samples" } });
+  if (timed) {
+    fireEvent.click(screen.getByRole("button", { name: /^Timed$/ }));
+    fireEvent.change(screen.getByLabelText("Duration (minutes)"), { target: { value: "1" } });
+  }
+  fireEvent.click(screen.getByRole("button", { name: "Generate Mock Exam" }));
+  await screen.findByText("Which sample is larger?");
+}
+
+describe("exam submission flow", () => {
+  it("automatically finishes a timed exam, including unanswered questions, and saves the result", async () => {
+    await startExam(true);
+    expect(screen.getByRole("timer")).toHaveTextContent("1:00");
+    vi.useFakeTimers();
+    await act(async () => {
+      vi.advanceTimersByTime(60000);
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(screen.getByText("Time is up — exam completed!")).toBeInTheDocument();
+    expect(mocks.save).toHaveBeenCalledTimes(1);
+    const call = mocks.save.mock.calls[0]?.[0] as { data: { answers: { answer: string }[]; correctAnswers: number; questions: { visual: unknown }[] } };
+    expect(call.data.answers).toHaveLength(1);
+    expect(call.data.answers[0]?.answer).toBe("");
+    expect(call.data.correctAnswers).toBe(0);
+    expect(call.data.questions[0]?.visual).toBeDefined();
+  });
+  it("untimed exams do not auto-submit and save only after a student completes them", async () => {
+    await startExam(false);
+    expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+    vi.useFakeTimers();
+    await act(async () => { vi.advanceTimersByTime(7200000); });
+    expect(mocks.save).not.toHaveBeenCalled();
+    vi.useRealTimers();
+    fireEvent.click(screen.getByRole("button", { name: "○ B" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit Exam" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
+    expect(screen.getByText("Exam completed!")).toBeInTheDocument();
+  });
+});

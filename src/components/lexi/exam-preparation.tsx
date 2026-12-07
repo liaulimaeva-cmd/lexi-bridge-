@@ -1450,8 +1450,6 @@ export function ExamPreparation() {
                       {question.question}
                     </h3>
                     <EducationalVisual visual={question.visual} />
-
-                    <EducationalVisual visual={question.visual} />
                     {renderQuestionInput(question, index)}
                   </div>
                 ))}
@@ -1611,6 +1609,7 @@ export function ExamPreparation() {
                           <h3 className="font-semibold mb-3 whitespace-pre-wrap">
                             {question.question}
                           </h3>
+                          <EducationalVisual visual={question.visual} />
 
                           <p className="text-sm mb-2 whitespace-pre-wrap">
                             Your answer:{" "}

@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Application rules
+- Keep student content routes under the existing pathless authenticated layout; their public URLs stay unchanged and server functions independently validate sessions.
+- Use the existing user-managed Supabase connection and generated schema types; never substitute a database during an application audit.
+- Keep Gemini and Deepgram provider/model choices during unrelated improvements; the encrypted-key format must remain compatible with existing records.
+- Store validated chart, table and process specifications inside existing question JSON; this preserves question/visual relationships without new tables or paid image services.
+- Measure optional exam timing against an absolute deadline and check it on focus/visibility changes; question changes must never restart the countdown.
+- Keep learning validation and timer calculations in browser-safe helpers with focused tests; generation and provider credentials stay behind server execution boundaries.

@@ -2,99 +2,99 @@
   {
     "capability": "code",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "implemented",
+    "next_action": "Private flows require real student-session verification."
   },
   {
     "capability": "schema",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "inspected",
+    "next_action": "No schema changes required; owner-boundary live tests await a student session."
   },
   {
     "capability": "records",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "preserved; live verification pending",
+    "next_action": "User-managed Supabase cannot mint an agent student session; verify through a real student sign-in without sharing credentials."
   },
   {
     "capability": "auth identities",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "preserved; live verification pending",
+    "next_action": "User-managed Supabase cannot mint an agent student session; verify through a real student sign-in without sharing credentials."
   },
   {
     "capability": "authorization",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "inspected",
+    "next_action": "No schema changes required; owner-boundary live tests await a student session."
   },
   {
     "capability": "uploaded file bytes",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "preserved; live verification pending",
+    "next_action": "User-managed Supabase cannot mint an agent student session; verify through a real student sign-in without sharing credentials."
   },
   {
     "capability": "Gemini and Deepgram",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "preserved; live verification pending",
+    "next_action": "User-managed Supabase cannot mint an agent student session; verify through a real student sign-in without sharing credentials."
   },
   {
     "capability": "public endpoints",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "not detected",
+    "next_action": "No external HTTP callers or scheduled jobs detected in supplied source; academic calendar retained."
   },
   {
     "capability": "callbacks",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "preserved; live verification pending",
+    "next_action": "User-managed Supabase cannot mint an agent student session; verify through a real student sign-in without sharing credentials."
   },
   {
     "capability": "webhooks",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "not detected",
+    "next_action": "No external HTTP callers or scheduled jobs detected in supplied source; academic calendar retained."
   },
   {
     "capability": "schedules",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "not detected",
+    "next_action": "No external HTTP callers or scheduled jobs detected in supplied source; academic calendar retained."
   },
   {
     "capability": "secrets",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "preserved; live verification pending",
+    "next_action": "User-managed Supabase cannot mint an agent student session; verify through a real student sign-in without sharing credentials."
   },
   {
     "capability": "cutover",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
+    "outcome": "preserve existing external service and data; no migration",
     "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "next_action": "Complete private-flow verification before publishing; retain existing Supabase auth callback URLs."
   },
   {
     "capability": "verification",
     "source": "uploaded existing Lexi Bridge codebase",
-    "outcome": "audit and preserve in place; no database operations",
-    "status": "pending",
-    "next_action": "inspect and verify existing implementation"
+    "outcome": "preserve existing external service and data; no migration",
+    "status": "preserved; live verification pending",
+    "next_action": "User-managed Supabase cannot mint an agent student session; verify through a real student sign-in without sharing credentials."
   }
 ]

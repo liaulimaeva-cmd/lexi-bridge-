@@ -37,3 +37,11 @@ The user-managed Supabase project does not allow Lovable to mint an agent studen
 **Ready:** application improvements and automated/public-screen checks.
 
 **Still needed:** student-session verification of private data, storage, recording and AI flows; the full audit is not claimed complete.
+
+## Critical fixes and connected study tools (follow-up)
+Implemented: Live Lecture reconnect on Resume and on dropped connections; separated, validated visual exam questions with a text-only fallback; Vocabulary Practice lecture/language filters; course-grouped exam presentations; Understanding Gaps, Academic Dictionary, Lecture Recovery with Professor's Language, Concept Map, Assignment Decoder and Slide Connections.
+Database: five new owner-only tables (dictionary_entries, decoded_assignments, concept_maps, slide_connections, understanding_analyses) plus lookup indexes. No existing table or row was changed.
+Verified by automated tests only (58 passing): reconnect flow with a simulated Deepgram connection, question validation, filters, grouping, duplicate merging, status rules, source filtering, requirement confirmation, slide matching, and sign-in/ownership scoping of the new server functions. Signed-out browser check: every new screen redirects to login without errors.
+Not verified: anything needing a real student session — real Deepgram audio, real Gemini responses, uploads, and reading/writing the new tables through the app.
+Limitations: transcript times are estimates (no word timings are stored); slides are split from extracted text, so slide numbers can differ from the original file; dictionary terms without a linked lecture are not offered in Vocabulary Practice because progress is stored per lecture; Lecture Recovery and Professor's Language results are not stored between visits; the concept map scrolls but does not zoom.
+Pre-existing database advisory (not changed): leaked-password protection is disabled in the Supabase project's sign-in settings.

@@ -36,3 +36,9 @@ use the editor.
 - Store validated chart, table and process specifications inside existing question JSON; this preserves question/visual relationships without new tables or paid image services.
 - Measure optional exam timing against an absolute deadline and check it on focus/visibility changes; question changes must never restart the countdown.
 - Keep learning validation and timer calculations in browser-safe helpers with focused tests; generation and provider credentials stay behind server execution boundaries.
+- Live Lecture reconnects Deepgram inside the same recording session (on Resume and on a mid-recording drop) and appends final segments through `appendTranscriptSegment`; a closed socket must never end the lecture or reset the transcript.
+- Mock exam text questions and visual questions are generated in separate Gemini calls and both pass `normalizeExamQuestions`; a failed visual step returns a `visualNotice`, never an exam failure or an unvalidated question.
+- New study tools keep server functions in `src/lib/academic.functions.ts`, Gemini access in `academic-ai.server.ts`, and rules/schemas in browser-safe `academic-tools.ts`; this keeps keys server-side and the rules unit-testable.
+- AI output is filtered against the student's real records before display or saving (concept sources, quoted assignment evidence, phrases present in the transcript); statuses in the Understanding Gap Detector are computed from answers, never chosen by the model.
+- Cache AI analyses with a source signature (`sourceSignature`) in their own owner-only table and regenerate only when the inputs change.
+- Transcript timestamps are estimated from text position and lecture duration because no word timings are stored; always label them as approximate.

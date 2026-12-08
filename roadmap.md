@@ -9,16 +9,16 @@
 - [x] Run automated tests and verify public desktop/mobile flows.
 
 ## Critical fixes and connected study tools
-- [ ] Fix Live Lecture pause/resume by reconnecting Deepgram in the same session, preserving duration and deduplicating transcript segments; add focused tests.
-- [ ] Repair visual Mock Exam generation with structured validation, one controlled repair retry, and graceful per-question visual fallback.
-- [ ] Add lecture and English/Korean filters to Vocabulary Practice without changing existing progress records.
-- [ ] Group Exam Preparation presentations by course, with course cards and a selected-course presentation view.
-- [ ] Add owner-only storage for personal dictionary entries, decoded assignments, concept maps, slide links, and cached understanding analysis.
-- [ ] Implement Understanding Gap Detector from actual practice and exam evidence, including untested topics and review links.
-- [ ] Implement Personal Academic Dictionary with merged sources, search/filter, manual add/edit, and Vocabulary Practice integration.
-- [ ] Implement saved-lecture Recovery and Professor's Language Decoder with selected-passage grounding and dictionary saving.
-- [ ] Implement interactive Academic Concept Maps linked to real lectures, notes, and presentations.
-- [ ] implement Assignment Decoder with text/document/image input, confirmed-vs-unclear requirements, saving, and dictionary term saving.
-- [ ] Implement Slide-to-Lecture Connection using existing presentations/transcripts, similarity matching, uncertainty, and timestamp/section links.
-- [ ] Run focused rule/component tests and real browser checks; document any live Deepgram/Gemini/student-session checks that remain unavailable.
-- [ ] Verify real student authentication, recordings, notes quality, batch storage uploads, text/image AI generation, and create/read/update persistence: blocked because this user-managed Supabase project cannot provide an agent student session.
+- [x] Fix Live Lecture pause/resume by reconnecting Deepgram in the same session, preserving duration and deduplicating transcript segments; focused tests added.
+- [x] Repair visual Mock Exam generation: text questions first, visual questions generated and validated separately, one controlled repair retry, text-only fallback notice.
+- [x] Add lecture and English/Korean filters to Vocabulary Practice without changing existing progress records.
+- [x] Group Exam Preparation presentations by course, with course cards and a selected-course presentation view.
+- [x] Add owner-only storage for dictionary entries, decoded assignments, concept maps, slide links, and cached understanding analysis.
+- [x] Understanding Gap Detector from actual practice and exam evidence, including untested topics and review links.
+- [x] Personal Academic Dictionary with merged sources, search/filter, manual add/edit, and Vocabulary Practice integration.
+- [x] Saved-lecture Recovery and Professor's Language Decoder with selected-passage grounding and dictionary saving.
+- [x] Interactive Academic Concept Maps linked to real lectures, notes and presentations.
+- [x] Assignment Decoder with text/document/image input, confirmed-vs-unclear requirements, saving, and dictionary term saving.
+- [x] Slide-to-Lecture Connection using existing presentations/transcripts, similarity matching, uncertainty, and section links.
+- [x] Focused rule/component tests (58 passing) and signed-out browser checks of every new screen.
+- [ ] Verify with a real student session: sign-in, live Deepgram pause/resume, Gemini generation for exams and each new tool, uploads, and saving/reading the new private tables. Blocked: this user-managed Supabase project cannot provide an agent student session.

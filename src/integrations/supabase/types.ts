@@ -96,6 +96,48 @@ export type Database = {
           },
         ]
       }
+      concept_maps: {
+        Row: {
+          course_id: string | null
+          created_at: string
+          id: string
+          map_data: NonNullable<Json>
+          source_key: string
+          source_signature: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          course_id?: string | null
+          created_at?: string
+          id?: string
+          map_data: NonNullable<Json>
+          source_key: string
+          source_signature: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          course_id?: string | null
+          created_at?: string
+          id?: string
+          map_data?: NonNullable<Json>
+          source_key?: string
+          source_signature?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "concept_maps_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       courses: {
         Row: {
           color: string
@@ -123,6 +165,116 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      decoded_assignments: {
+        Row: {
+          created_at: string
+          decoded: NonNullable<Json>
+          id: string
+          instructions: string
+          source_name: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          decoded: NonNullable<Json>
+          id?: string
+          instructions: string
+          source_name?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          decoded?: NonNullable<Json>
+          id?: string
+          instructions?: string
+          source_name?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      dictionary_entries: {
+        Row: {
+          academic_definition: string
+          context: string
+          course_id: string | null
+          created_at: string
+          example_usage: string
+          id: string
+          lecture_id: string | null
+          normalized_term: string
+          original_language: string
+          related_terms: NonNullable<Json>
+          simple_explanation: string
+          source_type: string
+          sources: NonNullable<Json>
+          term: string
+          translation: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          academic_definition?: string
+          context?: string
+          course_id?: string | null
+          created_at?: string
+          example_usage?: string
+          id?: string
+          lecture_id?: string | null
+          normalized_term: string
+          original_language?: string
+          related_terms?: NonNullable<Json>
+          simple_explanation?: string
+          source_type?: string
+          sources?: NonNullable<Json>
+          term: string
+          translation?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          academic_definition?: string
+          context?: string
+          course_id?: string | null
+          created_at?: string
+          example_usage?: string
+          id?: string
+          lecture_id?: string | null
+          normalized_term?: string
+          original_language?: string
+          related_terms?: NonNullable<Json>
+          simple_explanation?: string
+          source_type?: string
+          sources?: NonNullable<Json>
+          term?: string
+          translation?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "dictionary_entries_course_id_fkey"
+            columns: ["course_id"]
+            isOneToOne: false
+            referencedRelation: "courses"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "dictionary_entries_lecture_id_fkey"
+            columns: ["lecture_id"]
+            isOneToOne: false
+            referencedRelation: "lectures"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       exam_sessions: {
         Row: {
@@ -524,6 +676,80 @@ export type Database = {
           id?: string
           korean_level?: string | null
           native_language?: string | null
+        }
+        Relationships: []
+      }
+      slide_connections: {
+        Row: {
+          created_at: string
+          id: string
+          lecture_id: string
+          presentation_id: string
+          slides: NonNullable<Json>
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          lecture_id: string
+          presentation_id: string
+          slides?: NonNullable<Json>
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          lecture_id?: string
+          presentation_id?: string
+          slides?: NonNullable<Json>
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "slide_connections_lecture_id_fkey"
+            columns: ["lecture_id"]
+            isOneToOne: false
+            referencedRelation: "lectures"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "slide_connections_presentation_id_fkey"
+            columns: ["presentation_id"]
+            isOneToOne: false
+            referencedRelation: "presentations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      understanding_analyses: {
+        Row: {
+          analysis: NonNullable<Json>
+          created_at: string
+          id: string
+          source_signature: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis: NonNullable<Json>
+          created_at?: string
+          id?: string
+          source_signature: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          analysis?: NonNullable<Json>
+          created_at?: string
+          id?: string
+          source_signature?: string
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }

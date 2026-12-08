@@ -94,6 +94,7 @@ export const understandingTopicSchema = z.object({
   relatedTerms: z.array(z.string()),
 });
 export const understandingAnalysisSchema = z.object({
+  aiGenerated: z.boolean().default(false),
   overview: z.string(),
   topics: z.array(understandingTopicSchema),
 });
@@ -217,17 +218,46 @@ export function formatTimestamp(seconds: number | null): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export type SlideMatch = {
-  slideNumber: number;
-  title: string;
-  text: string;
-  segmentIndex: number | null;
-  transcriptPassage: string;
-  timestamp: number | null;
-  timestampApproximate: boolean;
-  confidence: "high" | "medium" | "low";
-  score: number;
-};
+export const slideMatchSchema = z.object({
+  slideNumber: z.number().int().positive(),
+  title: z.string(),
+  text: z.string(),
+  topics: z.array(z.string()).default([]),
+  segmentIndex: z.number().int().nonnegative().nullable(),
+  transcriptPassage: z.string(),
+  timestamp: z.number().int().nonnegative().nullable(),
+  timestampApproximate: z.boolean(),
+  confidence: z.enum(["high", "medium", "low"]),
+  score: z.number(),
+});
+export type SlideMatch = z.infer<typeof slideMatchSchema>;
+
+/** Most frequent meaningful words on a slide, used as its key topics. */
+export function slideTopics(text: string): string[] {
+  const counts = new Map<string, number>();
+  for (const token of text.toLocaleLowerCase().match(/[\p{L}][\p{L}'-]{3,}/gu) ?? []) {
+    if (academicTokens(token).size === 0) continue;
+    counts.set(token, (counts.get(token) ?? 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 4).map(([token]) => token);
+}
+
+/** Small stable fingerprint so cached AI results are reused until their inputs change. */
+export function sourceSignature(value: string): string {
+  let hash = 5381;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = ((hash << 5) + hash + value.charCodeAt(index)) >>> 0;
+  }
+  return `${value.length}-${hash.toString(36)}`;
+}
+
+export function lectureLanguageName(value: string): "English" | "Korean" {
+  return value.toLocaleLowerCase().includes("korean") ? "Korean" : "English";
+}
+
+export function normalizeForSearch(value: string): string {
+  return value.toLocaleLowerCase().replace(/\s+/g, " ").trim();
+}
 
 function academicTokens(value: string): Set<string> {
   const stop = new Set(["the", "and", "for", "with", "that", "this", "from", "are", "was", "were", "have", "has", "into", "your", "their", "slide", "page"]);
@@ -278,6 +308,7 @@ export function matchSlidesToTranscript(
       slideNumber: index + 1,
       title: slide.title,
       text: slide.text,
+      topics: slideTopics(slide.text),
       segmentIndex: best?.segment.index ?? null,
       transcriptPassage: best?.segment.text ?? "",
       timestamp: best?.segment.timestamp ?? null,
@@ -286,4 +317,25 @@ export function matchSlidesToTranscript(
       score: Math.round(score * 100) / 100,
     };
   });
+}
+
+/** Keep a requirement as confirmed only when its quoted evidence really appears in the instructions. */
+export function confirmAssignmentRequirements(decoded: AssignmentResult, instructions: string): AssignmentResult {
+  const haystack = normalizeForSearch(instructions);
+  const confirmed = decoded.requirements.filter((item) => haystack.includes(normalizeForSearch(item.evidence)));
+  const unconfirmed = decoded.requirements.filter((item) => !haystack.includes(normalizeForSearch(item.evidence)));
+  return {
+    ...decoded,
+    requirements: confirmed,
+    unclearInstructions: [
+      ...decoded.unclearInstructions,
+      ...unconfirmed.map((item) => `Not confirmed word-for-word in the instructions: ${item.requirement}`),
+    ],
+  };
+}
+
+/** Only expressions that literally occur in the lecture text are kept. */
+export function expressionsInText<T extends { phrase: string }>(expressions: T[], text: string): T[] {
+  const haystack = normalizeForSearch(text);
+  return expressions.filter((item) => haystack.includes(normalizeForSearch(item.phrase)));
 }

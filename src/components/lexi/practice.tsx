@@ -13,6 +13,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Shell } from "./shell";
 import { getMyLectures } from "@/lib/lectures.functions";
+import { getDictionary } from "@/lib/academic.functions";
+import {
+  filterVocabularyItems,
+  lectureLanguageName,
+  normalizeDictionaryTerm,
+} from "@/lib/academic-tools";
 import {
   getPracticeProgress,
   savePracticeAnswer,
@@ -26,6 +32,7 @@ type AcademicTerm = {
   context: string;
   lectureId: string;
   lectureTitle: string;
+  language: string;
   id: string;
 };
 
@@ -49,7 +56,12 @@ const modes = [
 ];
 
 export function Practice() {
-  const [words, setWords] = useState<AcademicTerm[]>([]);
+  const [allWords, setWords] = useState<AcademicTerm[]>([]);
+  const [lectureFilter, setLectureFilter] = useState("all");
+  const [languageFilter, setLanguageFilter] = useState<"English" | "Korean">("English");
+  // Only vocabulary from the chosen lecture and language is practised.
+  const words = filterVocabularyItems(allWords, lectureFilter, languageFilter);
+  const lectureOptions = [...new Map(allWords.map((item) => [item.lectureId, item.lectureTitle])).entries()];
   const [progress, setProgress] = useState<PracticeProgress[]>([]);
   const [saveError, setSaveError] = useState("");
   const [mode, setMode] = useState("Flashcards");
@@ -72,9 +84,11 @@ export function Practice() {
         setIsLoading(true);
         setLoadError("");
 
-        const [lectures, savedProgress] = await Promise.all([
+        const [lectures, savedProgress, dictionary] = await Promise.all([
           getMyLectures(),
           getPracticeProgress(),
+          // The dictionary is an extra source; practice still works if it cannot load.
+          getDictionary().catch(() => []),
         ]);
 
         const savedTerms: AcademicTerm[] = lectures.flatMap(
@@ -105,10 +119,41 @@ export function Practice() {
                 ...item,
                 lectureId: lecture.id,
                 lectureTitle: lecture.title,
+                language: lectureLanguageName(lecture.lecture_language),
                 id: `${lecture.id}-${termIndex}-${item.term}`,
               }));
           },
         );
+
+        // Dictionary terms the student added or saved, linked to a lecture
+        // and not already in that lecture's own term list.
+        const known = new Set(
+          savedTerms.map((item) => `${item.lectureId}|${normalizeDictionaryTerm(item.term)}`),
+        );
+        const lectureTitles = new Map(lectures.map((lecture) => [lecture.id, lecture.title]));
+        for (const entry of dictionary) {
+          const lectureTitle = entry.lectureId ? lectureTitles.get(entry.lectureId) : undefined;
+          const definition = entry.simpleExplanation || entry.academicDefinition;
+          if (!entry.lectureId || !lectureTitle || !entry.translation || !definition) continue;
+          if ([...known].some((key) => key.endsWith(`|${normalizeDictionaryTerm(entry.term)}`))) continue;
+          savedTerms.push({
+            term: entry.term,
+            translation: entry.translation,
+            definition,
+            context: entry.context || entry.exampleUsage || definition,
+            lectureId: entry.lectureId,
+            lectureTitle,
+            language: entry.originalLanguage,
+            id: `dictionary-${entry.id}`,
+          });
+        }
+
+        if (
+          !savedTerms.some((item) => item.language === "English") &&
+          savedTerms.some((item) => item.language === "Korean")
+        ) {
+          setLanguageFilter("Korean");
+        }
 
         setWords(savedTerms);
         setProgress(savedProgress as PracticeProgress[]);
@@ -341,7 +386,7 @@ const mistakes = words.filter((word) =>
 
         <span className="badge">
           <Layers size={13} className="mr-1" />
-          {words.length} saved terms
+          {allWords.length} saved terms
         </span>
       </div>
 
@@ -353,7 +398,7 @@ const mistakes = words.filter((word) =>
         <div className="panel text-center">
           <p>{loadError}</p>
         </div>
-      ) : words.length === 0 ? (
+      ) : allWords.length === 0 ? (
         <div className="panel text-center">
           <Layers size={30} className="mx-auto mb-3" />
           <h3 className="font-semibold">
@@ -365,6 +410,60 @@ const mistakes = words.filter((word) =>
         </div>
       ) : (
         <>
+          <div className="panel mb-6">
+            <div className="form-grid">
+              <div className="field mb-0">
+                <label htmlFor="practice-lecture">Lecture</label>
+                <select
+                  id="practice-lecture"
+                  value={lectureFilter}
+                  onChange={(event) => {
+                    setLectureFilter(event.target.value);
+                    setIndex(0);
+                    resetQuestion();
+                  }}
+                >
+                  <option value="all">All lectures</option>
+                  {lectureOptions.map(([id, title]) => (
+                    <option key={id} value={id}>
+                      {title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field mb-0">
+                <label htmlFor="practice-language">Vocabulary language</label>
+                <select
+                  id="practice-language"
+                  value={languageFilter}
+                  onChange={(event) => {
+                    setLanguageFilter(
+                      event.target.value === "Korean" ? "Korean" : "English",
+                    );
+                    setIndex(0);
+                    resetQuestion();
+                  }}
+                >
+                  <option value="English">English</option>
+                  <option value="Korean">Korean</option>
+                </select>
+              </div>
+            </div>
+            <p className="small mt-3" role="status">
+              {words.length} term{words.length === 1 ? "" : "s"} match this
+              lecture and language.
+            </p>
+          </div>
+
+          {words.length === 0 && (
+            <div className="panel text-center mb-6">
+              <h3 className="font-semibold">No terms match these filters</h3>
+              <p className="sub text-sm mt-2">
+                Choose another lecture or vocabulary language.
+              </p>
+            </div>
+          )}
+
           <div className="grid grid-cols-3 gap-3 mb-6">
             <div className="panel text-center">
               <p className="small">Answered</p>

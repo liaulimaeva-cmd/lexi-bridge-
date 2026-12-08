@@ -46,6 +46,10 @@ import {
   analyzeSelectedAcademicTerm,
 } from "@/lib/gemini.functions";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  appendTranscriptSegment,
+  connectionNeedsReconnect,
+} from "@/lib/live-lecture";
 
 type AcademicTerm = {
   term: string;
@@ -1108,6 +1112,13 @@ export function LiveLecture() {
   // updating a recording after it has been paused or stopped.
   const pausedRef = useRef(false);
   const recordingSessionRef = useRef(0);
+  const recordingActiveRef = useRef(false);
+  const reconnectingRef = useRef(false);
+  const resumingRef = useRef(false);
+  const transcriptRef = useRef("");
+  const [connectionStatus, setConnectionStatus] = useState<
+    "idle" | "connecting" | "connected" | "reconnecting" | "interrupted"
+  >("idle");
 
   const transcriptScrollRef = useRef<HTMLDivElement | null>(null);
   const termsScrollRef = useRef<HTMLDivElement | null>(null);
@@ -1228,15 +1239,172 @@ export function LiveLecture() {
     return mediaRecorder;
   };
 
+  const delay = (ms: number) =>
+    new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+  // Opens a fresh Deepgram connection for the CURRENT lecture session.
+  // The transcript, terms and timer are never reset here.
+  const openLectureSocket = async (sessionId: number) => {
+    const tokenResult = await getDeepgramTemporaryToken();
+
+    if (!tokenResult.success || !tokenResult.token) {
+      throw new Error(
+        tokenResult.message || "Could not get a Deepgram token.",
+      );
+    }
+
+    if (sessionId !== recordingSessionRef.current) return null;
+
+    const client = new DeepgramClient({
+      accessToken: tokenResult.token,
+    });
+
+    const socket = await client.listen.v1.connect({
+      model: "nova-3",
+      language: lectureLanguageRef.current === "English" ? "en" : "ko",
+      smart_format: "true",
+      interim_results: "true",
+    });
+
+    socket.on("message", (message) => {
+      // Ignore late results received while paused, after this session
+      // ended, or from a connection that has already been replaced.
+      if (
+        sessionId !== recordingSessionRef.current ||
+        socketRef.current !== socket ||
+        pausedRef.current
+      ) {
+        return;
+      }
+
+      if (message.type !== "Results") return;
+
+      const text = message.channel.alternatives[0]?.transcript ?? "";
+
+      if (!text) return;
+
+      if (message.is_final) {
+        const previous = transcriptRef.current;
+        const next = appendTranscriptSegment(previous, text);
+
+        // A repeated segment (for example after reconnecting) is skipped.
+        if (next !== previous) {
+          transcriptRef.current = next;
+          pendingTermsTextRef.current = [
+            pendingTermsTextRef.current,
+            next.slice(previous.length).trim(),
+          ]
+            .filter(Boolean)
+            .join(" ");
+          setTranscript(next);
+        }
+
+        setInterimTranscript("");
+      } else {
+        setInterimTranscript(text);
+      }
+    });
+
+    socket.on("error", (error) => {
+      console.error("Lecture connection error:", error.message);
+    });
+
+    socket.on("close", () => {
+      if (
+        socketRef.current !== socket ||
+        sessionId !== recordingSessionRef.current
+      ) {
+        return;
+      }
+
+      socketRef.current = null;
+      socket.close();
+
+      // While paused the connection is simply reopened on Resume.
+      if (pausedRef.current || !recordingActiveRef.current) return;
+
+      void reconnectActiveRecording(sessionId);
+    });
+
+    socket.connect();
+    await socket.waitForOpen();
+
+    if (sessionId !== recordingSessionRef.current) {
+      socket.close();
+      return null;
+    }
+
+    socketRef.current = socket;
+    return socket;
+  };
+
+  // The connection dropped while recording: reconnect in the same
+  // lecture session and restart the recorder on the open microphone.
+  const reconnectActiveRecording = async (sessionId: number) => {
+    if (reconnectingRef.current) return;
+    reconnectingRef.current = true;
+    setConnectionStatus("reconnecting");
+
+    const oldRecorder = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    if (oldRecorder && oldRecorder.state !== "inactive") oldRecorder.stop();
+
+    try {
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const socket = await openLectureSocket(sessionId);
+          if (!socket) return;
+
+          if (pausedRef.current || !recordingActiveRef.current) return;
+
+          const stream = streamRef.current;
+          if (stream) {
+            const mediaRecorder = createMediaRecorder(
+              stream,
+              socket,
+              sessionId,
+            );
+            mediaRecorderRef.current = mediaRecorder;
+            mediaRecorder.start(250);
+          }
+
+          setConnectionStatus("connected");
+          setRecordingError("");
+          return;
+        } catch (error) {
+          console.error("Lecture reconnect attempt failed:", error);
+          await delay(1000 * (attempt + 1));
+          if (sessionId !== recordingSessionRef.current) return;
+        }
+      }
+
+      // Could not reconnect: keep the same lecture, paused, so the
+      // student can press Resume without losing the transcript.
+      pausedRef.current = true;
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      setIsPaused(true);
+      setInterimTranscript("");
+      setConnectionStatus("interrupted");
+      setRecordingError(
+        "The connection was interrupted. Your transcript is safe — press Resume to reconnect.",
+      );
+    } finally {
+      reconnectingRef.current = false;
+    }
+  };
+
   const startRecording = async () => {
     const sessionId = recordingSessionRef.current + 1;
     recordingSessionRef.current = sessionId;
     pausedRef.current = false;
+    recordingActiveRef.current = true;
 
     try {
       setRecordingError("");
       setSaveMessage("");
       setTranscript("");
+      transcriptRef.current = "";
       setInterimTranscript("");
       setAcademicTerms([]);
       academicTermsRef.current = [];
@@ -1244,75 +1412,11 @@ export function LiveLecture() {
       setIsPaused(false);
       setLectureId(null);
       pendingTermsTextRef.current = "";
+      setConnectionStatus("connecting");
 
-      const tokenResult = await getDeepgramTemporaryToken();
+      const socket = await openLectureSocket(sessionId);
 
-      if (!tokenResult.success || !tokenResult.token) {
-        throw new Error(
-          tokenResult.message || "Could not get a Deepgram token.",
-        );
-      }
-
-      if (sessionId !== recordingSessionRef.current) {
-        return;
-      }
-
-      const client = new DeepgramClient({
-        accessToken: tokenResult.token,
-      });
-
-      const socket = await client.listen.v1.connect({
-        model: "nova-3",
-        language: lang === "English" ? "en" : "ko",
-        smart_format: "true",
-        interim_results: "true",
-      });
-
-      socketRef.current = socket;
-
-      socket.connect();
-
-      await socket.waitForOpen();
-
-      if (sessionId !== recordingSessionRef.current) {
-        socket.close();
-        return;
-      }
-
-      socket.on("message", (message) => {
-        // Ignore any late results received while paused or after
-        // this recording session has ended.
-        if (
-          sessionId !== recordingSessionRef.current ||
-          pausedRef.current
-        ) {
-          return;
-        }
-
-        if (message.type !== "Results") return;
-
-        const text =
-          message.channel.alternatives[0]?.transcript ?? "";
-
-        if (!text) return;
-
-        if (message.is_final) {
-          pendingTermsTextRef.current = [
-            pendingTermsTextRef.current,
-            text,
-          ]
-            .filter(Boolean)
-            .join(" ");
-
-          setTranscript((previous) =>
-            previous ? `${previous} ${text}` : text,
-          );
-
-          setInterimTranscript("");
-        } else {
-          setInterimTranscript(text);
-        }
-      });
+      if (!socket) return;
 
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: true,
@@ -1340,6 +1444,7 @@ export function LiveLecture() {
 
       setIsRecording(true);
       setIsPaused(false);
+      setConnectionStatus("connected");
     } catch (error) {
       console.error("Recording error:", error);
 
@@ -1348,6 +1453,8 @@ export function LiveLecture() {
       }
 
       pausedRef.current = false;
+      recordingActiveRef.current = false;
+      setConnectionStatus("idle");
 
       setRecordingError(
         error instanceof Error
@@ -1355,8 +1462,9 @@ export function LiveLecture() {
           : "Could not start recording.",
       );
 
-      socketRef.current?.close();
+      const failedSocket = socketRef.current;
       socketRef.current = null;
+      failedSocket?.close();
 
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -1395,21 +1503,32 @@ export function LiveLecture() {
 
   const resumeRecording = async () => {
     const sessionId = recordingSessionRef.current;
-    const socket = socketRef.current;
 
     if (
       !pausedRef.current ||
-      !socket ||
-      socket.readyState !== 1
+      !recordingActiveRef.current ||
+      resumingRef.current
     ) {
-      setRecordingError(
-        "The lecture connection is no longer active. Please stop and start a new recording.",
-      );
       return;
     }
 
+    resumingRef.current = true;
+
     try {
       setRecordingError("");
+
+      // Deepgram closes idle connections, so a pause of more than a few
+      // seconds usually needs a new connection. Reconnect transparently
+      // and keep the same lecture, transcript and timer.
+      let socket = socketRef.current;
+
+      if (!socket || connectionNeedsReconnect(socket.readyState)) {
+        setConnectionStatus("reconnecting");
+        socketRef.current = null;
+        socket?.close();
+        socket = await openLectureSocket(sessionId);
+        if (!socket) return;
+      }
 
       // Request microphone access again instead of resuming the
       // previous MediaRecorder and its old audio stream.
@@ -1421,7 +1540,8 @@ export function LiveLecture() {
       // was open. In that case, immediately release this new stream.
       if (
         sessionId !== recordingSessionRef.current ||
-        !pausedRef.current
+        !pausedRef.current ||
+        !recordingActiveRef.current
       ) {
         stream.getTracks().forEach((track) => track.stop());
         return;
@@ -1442,6 +1562,7 @@ export function LiveLecture() {
       pausedRef.current = false;
 
       setIsPaused(false);
+      setConnectionStatus("connected");
     } catch (error) {
       console.error("Resume recording error:", error);
 
@@ -1449,15 +1570,18 @@ export function LiveLecture() {
       streamRef.current = null;
       mediaRecorderRef.current = null;
 
+      setConnectionStatus("interrupted");
       setRecordingError(
-        error instanceof Error
-          ? error.message
-          : "Could not resume recording. Please allow microphone access.",
+        error instanceof DOMException
+          ? "Could not resume recording. Please allow microphone access and press Resume again."
+          : "Could not reconnect to the lecture transcription. Your transcript is safe — press Resume to try again.",
       );
 
       // Keep the lecture paused so the user can try again.
       pausedRef.current = true;
       setIsPaused(true);
+    } finally {
+      resumingRef.current = false;
     }
   };
 
@@ -1502,6 +1626,8 @@ export function LiveLecture() {
     // Allow the final audio chunk to be sent when Stop is pressed.
     // Unlike Pause, Stop should finish the current recording.
     pausedRef.current = false;
+    recordingActiveRef.current = false;
+    setConnectionStatus("idle");
 
     if (mediaRecorder && mediaRecorder.state !== "inactive") {
       mediaRecorder.onstop = () => {
@@ -1637,9 +1763,13 @@ export function LiveLecture() {
 
         <span className="badge">
           {isPaused
-            ? "Paused"
+            ? connectionStatus === "interrupted"
+              ? "Connection interrupted"
+              : "Paused"
             : isRecording
-              ? "Recording"
+              ? connectionStatus === "reconnecting"
+                ? "Reconnecting…"
+                : "Recording"
               : "Not recording"}
         </span>
       </div>
@@ -1784,6 +1914,13 @@ export function LiveLecture() {
                   : "Save Lecture"}
             </Button>
           </div>
+
+          {isRecording && connectionStatus === "reconnecting" && (
+            <p className="text-sm mt-4" role="status">
+              Reconnecting to live transcription… your lecture and
+              transcript are safe.
+            </p>
+          )}
 
           {recordingError && (
             <p className="text-sm text-destructive mt-4" role="alert">
@@ -2353,7 +2490,18 @@ export function LectureDetail({ id }: { id: string }) {
 
       <div className="two-columns">
         <section className="panel notes-body">
-          <h2>Lecture transcript</h2>
+          <div className="panel-title">
+            <h2>Lecture transcript</h2>
+            {l.transcript && (
+              <Link
+                className="text-primary text-sm underline"
+                to="/lecture-recovery"
+                search={{ lecture: id }}
+              >
+                Explain a difficult part
+              </Link>
+            )}
+          </div>
 
           {l.transcript ? (
             <>

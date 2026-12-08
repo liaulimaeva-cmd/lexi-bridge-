@@ -16,16 +16,22 @@ import { Route as HelpRouteImport } from './routes/help'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as AuthenticatedAssignmentsRouteImport } from './routes/_authenticated/assignments'
 import { Route as AuthenticatedCalendarRouteImport } from './routes/_authenticated/calendar'
+import { Route as AuthenticatedConceptMapRouteImport } from './routes/_authenticated/concept-map'
 import { Route as AuthenticatedCoursesRouteImport } from './routes/_authenticated/courses'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
+import { Route as AuthenticatedDictionaryRouteImport } from './routes/_authenticated/dictionary'
 import { Route as AuthenticatedExamPreparationRouteImport } from './routes/_authenticated/exam-preparation'
 import { Route as AuthenticatedLectureContentPracticeRouteImport } from './routes/_authenticated/lecture-content-practice'
+import { Route as AuthenticatedLectureRecoveryRouteImport } from './routes/_authenticated/lecture-recovery'
 import { Route as AuthenticatedLecturesRouteImport } from './routes/_authenticated/lectures'
 import { Route as AuthenticatedLiveLectureRouteImport } from './routes/_authenticated/live-lecture'
 import { Route as AuthenticatedNotesRouteImport } from './routes/_authenticated/notes'
 import { Route as AuthenticatedPracticeRouteImport } from './routes/_authenticated/practice'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
+import { Route as AuthenticatedSlideConnectionsRouteImport } from './routes/_authenticated/slide-connections'
+import { Route as AuthenticatedUnderstandingRouteImport } from './routes/_authenticated/understanding'
 import { Route as AuthenticatedVocabularyRouteImport } from './routes/_authenticated/vocabulary'
 import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_authenticated/courses_.$courseId'
 import { Route as AuthenticatedLecturesLectureIdRouteImport } from './routes/_authenticated/lectures_.$lectureId'
@@ -64,9 +70,20 @@ const SignupRoute = SignupRouteImport.update({
   path: '/signup',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAssignmentsRoute =
+  AuthenticatedAssignmentsRouteImport.update({
+    id: '/assignments',
+    path: '/assignments',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedCalendarRoute = AuthenticatedCalendarRouteImport.update({
   id: '/calendar',
   path: '/calendar',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedConceptMapRoute = AuthenticatedConceptMapRouteImport.update({
+  id: '/concept-map',
+  path: '/concept-map',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedCoursesRoute = AuthenticatedCoursesRouteImport.update({
@@ -79,6 +96,11 @@ const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedDictionaryRoute = AuthenticatedDictionaryRouteImport.update({
+  id: '/dictionary',
+  path: '/dictionary',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedExamPreparationRoute =
   AuthenticatedExamPreparationRouteImport.update({
     id: '/exam-preparation',
@@ -89,6 +111,12 @@ const AuthenticatedLectureContentPracticeRoute =
   AuthenticatedLectureContentPracticeRouteImport.update({
     id: '/lecture-content-practice',
     path: '/lecture-content-practice',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedLectureRecoveryRoute =
+  AuthenticatedLectureRecoveryRouteImport.update({
+    id: '/lecture-recovery',
+    path: '/lecture-recovery',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedLecturesRoute = AuthenticatedLecturesRouteImport.update({
@@ -117,6 +145,18 @@ const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedSlideConnectionsRoute =
+  AuthenticatedSlideConnectionsRouteImport.update({
+    id: '/slide-connections',
+    path: '/slide-connections',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedUnderstandingRoute =
+  AuthenticatedUnderstandingRouteImport.update({
+    id: '/understanding',
+    path: '/understanding',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVocabularyRoute = AuthenticatedVocabularyRouteImport.update({
   id: '/vocabulary',
   path: '/vocabulary',
@@ -142,16 +182,22 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/assignments': typeof AuthenticatedAssignmentsRoute
   '/calendar': typeof AuthenticatedCalendarRoute
+  '/concept-map': typeof AuthenticatedConceptMapRoute
   '/courses': typeof AuthenticatedCoursesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/dictionary': typeof AuthenticatedDictionaryRoute
   '/exam-preparation': typeof AuthenticatedExamPreparationRoute
   '/lecture-content-practice': typeof AuthenticatedLectureContentPracticeRoute
+  '/lecture-recovery': typeof AuthenticatedLectureRecoveryRoute
   '/lectures': typeof AuthenticatedLecturesRoute
   '/live-lecture': typeof AuthenticatedLiveLectureRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/practice': typeof AuthenticatedPracticeRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/slide-connections': typeof AuthenticatedSlideConnectionsRoute
+  '/understanding': typeof AuthenticatedUnderstandingRoute
   '/vocabulary': typeof AuthenticatedVocabularyRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/lectures/$lectureId': typeof AuthenticatedLecturesLectureIdRoute
@@ -163,16 +209,22 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/assignments': typeof AuthenticatedAssignmentsRoute
   '/calendar': typeof AuthenticatedCalendarRoute
+  '/concept-map': typeof AuthenticatedConceptMapRoute
   '/courses': typeof AuthenticatedCoursesRoute
   '/dashboard': typeof AuthenticatedDashboardRoute
+  '/dictionary': typeof AuthenticatedDictionaryRoute
   '/exam-preparation': typeof AuthenticatedExamPreparationRoute
   '/lecture-content-practice': typeof AuthenticatedLectureContentPracticeRoute
+  '/lecture-recovery': typeof AuthenticatedLectureRecoveryRoute
   '/lectures': typeof AuthenticatedLecturesRoute
   '/live-lecture': typeof AuthenticatedLiveLectureRoute
   '/notes': typeof AuthenticatedNotesRoute
   '/practice': typeof AuthenticatedPracticeRoute
   '/settings': typeof AuthenticatedSettingsRoute
+  '/slide-connections': typeof AuthenticatedSlideConnectionsRoute
+  '/understanding': typeof AuthenticatedUnderstandingRoute
   '/vocabulary': typeof AuthenticatedVocabularyRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/lectures/$lectureId': typeof AuthenticatedLecturesLectureIdRoute
@@ -186,16 +238,22 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/_authenticated/assignments': typeof AuthenticatedAssignmentsRoute
   '/_authenticated/calendar': typeof AuthenticatedCalendarRoute
+  '/_authenticated/concept-map': typeof AuthenticatedConceptMapRoute
   '/_authenticated/courses': typeof AuthenticatedCoursesRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
+  '/_authenticated/dictionary': typeof AuthenticatedDictionaryRoute
   '/_authenticated/exam-preparation': typeof AuthenticatedExamPreparationRoute
   '/_authenticated/lecture-content-practice': typeof AuthenticatedLectureContentPracticeRoute
+  '/_authenticated/lecture-recovery': typeof AuthenticatedLectureRecoveryRoute
   '/_authenticated/lectures': typeof AuthenticatedLecturesRoute
   '/_authenticated/live-lecture': typeof AuthenticatedLiveLectureRoute
   '/_authenticated/notes': typeof AuthenticatedNotesRoute
   '/_authenticated/practice': typeof AuthenticatedPracticeRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
+  '/_authenticated/slide-connections': typeof AuthenticatedSlideConnectionsRoute
+  '/_authenticated/understanding': typeof AuthenticatedUnderstandingRoute
   '/_authenticated/vocabulary': typeof AuthenticatedVocabularyRoute
   '/_authenticated/courses_/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/_authenticated/lectures_/$lectureId': typeof AuthenticatedLecturesLectureIdRoute
@@ -209,16 +267,22 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/assignments'
     | '/calendar'
+    | '/concept-map'
     | '/courses'
     | '/dashboard'
+    | '/dictionary'
     | '/exam-preparation'
     | '/lecture-content-practice'
+    | '/lecture-recovery'
     | '/lectures'
     | '/live-lecture'
     | '/notes'
     | '/practice'
     | '/settings'
+    | '/slide-connections'
+    | '/understanding'
     | '/vocabulary'
     | '/courses/$courseId'
     | '/lectures/$lectureId'
@@ -230,16 +294,22 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/assignments'
     | '/calendar'
+    | '/concept-map'
     | '/courses'
     | '/dashboard'
+    | '/dictionary'
     | '/exam-preparation'
     | '/lecture-content-practice'
+    | '/lecture-recovery'
     | '/lectures'
     | '/live-lecture'
     | '/notes'
     | '/practice'
     | '/settings'
+    | '/slide-connections'
+    | '/understanding'
     | '/vocabulary'
     | '/courses/$courseId'
     | '/lectures/$lectureId'
@@ -252,16 +322,22 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/_authenticated/assignments'
     | '/_authenticated/calendar'
+    | '/_authenticated/concept-map'
     | '/_authenticated/courses'
     | '/_authenticated/dashboard'
+    | '/_authenticated/dictionary'
     | '/_authenticated/exam-preparation'
     | '/_authenticated/lecture-content-practice'
+    | '/_authenticated/lecture-recovery'
     | '/_authenticated/lectures'
     | '/_authenticated/live-lecture'
     | '/_authenticated/notes'
     | '/_authenticated/practice'
     | '/_authenticated/settings'
+    | '/_authenticated/slide-connections'
+    | '/_authenticated/understanding'
     | '/_authenticated/vocabulary'
     | '/_authenticated/courses_/$courseId'
     | '/_authenticated/lectures_/$lectureId'
@@ -328,11 +404,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/assignments': {
+      id: '/_authenticated/assignments'
+      path: '/assignments'
+      fullPath: '/assignments'
+      preLoaderRoute: typeof AuthenticatedAssignmentsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/calendar': {
       id: '/_authenticated/calendar'
       path: '/calendar'
       fullPath: '/calendar'
       preLoaderRoute: typeof AuthenticatedCalendarRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/concept-map': {
+      id: '/_authenticated/concept-map'
+      path: '/concept-map'
+      fullPath: '/concept-map'
+      preLoaderRoute: typeof AuthenticatedConceptMapRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/courses': {
@@ -349,6 +439,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/dictionary': {
+      id: '/_authenticated/dictionary'
+      path: '/dictionary'
+      fullPath: '/dictionary'
+      preLoaderRoute: typeof AuthenticatedDictionaryRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/exam-preparation': {
       id: '/_authenticated/exam-preparation'
       path: '/exam-preparation'
@@ -361,6 +458,13 @@ declare module '@tanstack/react-router' {
       path: '/lecture-content-practice'
       fullPath: '/lecture-content-practice'
       preLoaderRoute: typeof AuthenticatedLectureContentPracticeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/lecture-recovery': {
+      id: '/_authenticated/lecture-recovery'
+      path: '/lecture-recovery'
+      fullPath: '/lecture-recovery'
+      preLoaderRoute: typeof AuthenticatedLectureRecoveryRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/lectures': {
@@ -398,6 +502,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSettingsRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/slide-connections': {
+      id: '/_authenticated/slide-connections'
+      path: '/slide-connections'
+      fullPath: '/slide-connections'
+      preLoaderRoute: typeof AuthenticatedSlideConnectionsRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/understanding': {
+      id: '/_authenticated/understanding'
+      path: '/understanding'
+      fullPath: '/understanding'
+      preLoaderRoute: typeof AuthenticatedUnderstandingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/vocabulary': {
       id: '/_authenticated/vocabulary'
       path: '/vocabulary'
@@ -423,33 +541,45 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAssignmentsRoute: typeof AuthenticatedAssignmentsRoute
   AuthenticatedCalendarRoute: typeof AuthenticatedCalendarRoute
+  AuthenticatedConceptMapRoute: typeof AuthenticatedConceptMapRoute
   AuthenticatedCoursesRoute: typeof AuthenticatedCoursesRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRoute
+  AuthenticatedDictionaryRoute: typeof AuthenticatedDictionaryRoute
   AuthenticatedExamPreparationRoute: typeof AuthenticatedExamPreparationRoute
   AuthenticatedLectureContentPracticeRoute: typeof AuthenticatedLectureContentPracticeRoute
+  AuthenticatedLectureRecoveryRoute: typeof AuthenticatedLectureRecoveryRoute
   AuthenticatedLecturesRoute: typeof AuthenticatedLecturesRoute
   AuthenticatedLiveLectureRoute: typeof AuthenticatedLiveLectureRoute
   AuthenticatedNotesRoute: typeof AuthenticatedNotesRoute
   AuthenticatedPracticeRoute: typeof AuthenticatedPracticeRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
+  AuthenticatedSlideConnectionsRoute: typeof AuthenticatedSlideConnectionsRoute
+  AuthenticatedUnderstandingRoute: typeof AuthenticatedUnderstandingRoute
   AuthenticatedVocabularyRoute: typeof AuthenticatedVocabularyRoute
   AuthenticatedCoursesCourseIdRoute: typeof AuthenticatedCoursesCourseIdRoute
   AuthenticatedLecturesLectureIdRoute: typeof AuthenticatedLecturesLectureIdRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAssignmentsRoute: AuthenticatedAssignmentsRoute,
   AuthenticatedCalendarRoute: AuthenticatedCalendarRoute,
+  AuthenticatedConceptMapRoute: AuthenticatedConceptMapRoute,
   AuthenticatedCoursesRoute: AuthenticatedCoursesRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRoute,
+  AuthenticatedDictionaryRoute: AuthenticatedDictionaryRoute,
   AuthenticatedExamPreparationRoute: AuthenticatedExamPreparationRoute,
   AuthenticatedLectureContentPracticeRoute:
     AuthenticatedLectureContentPracticeRoute,
+  AuthenticatedLectureRecoveryRoute: AuthenticatedLectureRecoveryRoute,
   AuthenticatedLecturesRoute: AuthenticatedLecturesRoute,
   AuthenticatedLiveLectureRoute: AuthenticatedLiveLectureRoute,
   AuthenticatedNotesRoute: AuthenticatedNotesRoute,
   AuthenticatedPracticeRoute: AuthenticatedPracticeRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
+  AuthenticatedSlideConnectionsRoute: AuthenticatedSlideConnectionsRoute,
+  AuthenticatedUnderstandingRoute: AuthenticatedUnderstandingRoute,
   AuthenticatedVocabularyRoute: AuthenticatedVocabularyRoute,
   AuthenticatedCoursesCourseIdRoute: AuthenticatedCoursesCourseIdRoute,
   AuthenticatedLecturesLectureIdRoute: AuthenticatedLecturesLectureIdRoute,

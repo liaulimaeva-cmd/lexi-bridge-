@@ -19,6 +19,12 @@ import {
   ArrowUpRight,
   LogOut,
   LogIn,
+  Target,
+  BookA,
+  LifeBuoy,
+  Network,
+  Presentation,
+  ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoSymbol } from "./logo";
@@ -55,6 +61,12 @@ const navigation = [
     label: "Exam Preparation",
     icon: GraduationCap,
   },
+  { to: "/understanding", label: "Understanding Gaps", icon: Target },
+  { to: "/dictionary", label: "Academic Dictionary", icon: BookA },
+  { to: "/lecture-recovery", label: "Lecture Recovery", icon: LifeBuoy },
+  { to: "/concept-map", label: "Concept Map", icon: Network },
+  { to: "/slide-connections", label: "Slide Connections", icon: Presentation },
+  { to: "/assignments", label: "Assignment Decoder", icon: ClipboardList },
   { to: "/calendar", label: "Calendar", icon: CalendarDays },
 ] as const;
 

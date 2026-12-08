@@ -87,7 +87,7 @@ export async function askAcademicGemini<T>({
     generated = await request(prompt);
   } catch (error) {
     if (error instanceof SyntaxError) {
-      generated = await request(`Return only repaired valid JSON that satisfies the requested schema. Do not add information.\nORIGINAL RESPONSE:\n${String(error.message).slice(0, 1000)}`);
+      generated = await request(`${prompt}\n\nYour previous response was not valid JSON. Return one valid JSON object only.`);
     } else {
       throw error;
     }
@@ -100,4 +100,18 @@ export async function askAcademicGemini<T>({
   parsed = schema.safeParse(repaired);
   if (!parsed.success) throw new Error("Gemini returned an incomplete analysis. Please try again.");
   return parsed.data;
+}
+
+export function base64ToBytes(data: string): Uint8Array {
+  const binary = atob(data);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return bytes;
+}
+
+export async function extractDocxText(bytes: Uint8Array): Promise<string> {
+  const { OfficeParser } = await import("officeparser");
+  const ast = await OfficeParser.parseOffice(bytes, { fileType: "docx" });
+  const result = await ast.to("text");
+  return String(result.value ?? "").trim();
 }

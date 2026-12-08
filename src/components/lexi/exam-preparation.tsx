@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import {
+  ArrowLeft,
   BookOpen,
   Sparkles,
   Check,
@@ -32,6 +33,7 @@ import { CustomLearningInputs } from "./custom-learning-inputs";
 import { EducationalVisual } from "./educational-visual";
 import { examDeadline, remainingExamSeconds, examExpired, type ExampleImage, type EducationalVisual as Visual } from "@/lib/learning-tools";
 import type { Json } from "@/integrations/supabase/types";
+import { groupPresentationsByCourse } from "@/lib/academic-tools";
 
 type Course = Awaited<ReturnType<typeof getMyCourses>>[number];
 type Lecture = Awaited<ReturnType<typeof getMyLectures>>[number];
@@ -292,6 +294,10 @@ export function ExamPreparation() {
   const [additionalInstructions, setAdditionalInstructions] = useState("");
   const [exampleImages, setExampleImages] = useState<ExampleImage[]>([]);
   const [includeVisuals, setIncludeVisuals] = useState(false);
+  const [visualNotice, setVisualNotice] = useState("");
+  const [openPresentationCourse, setOpenPresentationCourse] = useState<
+    string | null
+  >(null);
   const [timedMode, setTimedMode] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [deadline, setDeadline] = useState<number | null>(null);
@@ -489,6 +495,32 @@ export function ExamPreparation() {
   const availableLectures = lectures;
   const availablePresentations = presentations;
 
+  const groupedPresentations = groupPresentationsByCourse(
+    presentations,
+    lectures,
+  );
+  const presentationGroups = [...groupedPresentations.entries()]
+    .map(([key, items]) => ({
+      key,
+      name:
+        key === "uncategorized"
+          ? "Not assigned to a course"
+          : (courses.find((course) => course.id === key)?.name ??
+            "Course"),
+      items,
+    }))
+    .sort((first, second) =>
+      first.key === "uncategorized"
+        ? 1
+        : second.key === "uncategorized"
+          ? -1
+          : first.name.localeCompare(second.name),
+    );
+  const openPresentationGroup =
+    presentationGroups.find(
+      (group) => group.key === openPresentationCourse,
+    ) ?? null;
+
   const selectedLectures = lectures.filter((lecture) =>
     selectedLectureIds.includes(lecture.id),
   );
@@ -527,6 +559,7 @@ export function ExamPreparation() {
 
   function resetExam() {
     setDeadline(null); setRemainingSeconds(null); setTimeExpired(false); expiryHandled.current = false;
+    setVisualNotice("");
     setQuestions([]);
     setExamLectureIds([]);
     setExamPresentationIds([]);
@@ -617,6 +650,10 @@ export function ExamPreparation() {
           fileName: file.name,
           mimeType,
           fileSize: file.size,
+          ...(openPresentationCourse &&
+          openPresentationCourse !== "uncategorized"
+            ? { courseId: openPresentationCourse }
+            : {}),
         },
       });
 
@@ -689,6 +726,7 @@ export function ExamPreparation() {
       });
 
       setQuestions(result.questions as Question[]);
+      setVisualNotice(result.visualNotice ?? "");
       const fixedDeadline = examDeadline(timedMode, durationMinutes, Date.now());
       setDeadline(fixedDeadline);
       setRemainingSeconds(remainingExamSeconds(fixedDeadline, Date.now()));
@@ -1091,8 +1129,8 @@ export function ExamPreparation() {
                   2. Based on Presentations
                 </label>
                 <p className="sub text-sm mb-3">
-                  Select saved presentations or upload a new PDF, PPT, or
-                  PPTX file.
+                  Open a course to choose its presentations, or upload a
+                  new PDF, PPT, or PPTX file.
                 </p>
 
                 <input
@@ -1114,7 +1152,10 @@ export function ExamPreparation() {
                 >
                   {isUploadingPresentation
                     ? "Uploading presentation..."
-                    : "Upload Presentation"}
+                    : openPresentationGroup &&
+                        openPresentationGroup.key !== "uncategorized"
+                      ? `Upload Presentation to ${openPresentationGroup.name}`
+                      : "Upload Presentation"}
                 </Button>
 
                 <p className="small mb-3">
@@ -1140,35 +1181,83 @@ export function ExamPreparation() {
                   <p className="small">
                     No presentations available yet.
                   </p>
-                ) : (
-                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-                    {availablePresentations.map((presentation) => (
-                      <label
-                        key={presentation.id}
-                        className="flex items-center gap-3 rounded-xl border p-3 cursor-pointer"
+                ) : openPresentationGroup ? (
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setOpenPresentationCourse(null)}
                       >
-                        <input
-                          type="checkbox"
-                          className="!w-4 !h-4 shrink-0"
-                          checked={selectedPresentationIds.includes(
-                            presentation.id,
-                          )}
-                          onChange={(event) => {
-                            setSelectedPresentationIds((current) =>
-                              event.target.checked
-                                ? [...current, presentation.id]
-                                : current.filter(
-                                    (id) => id !== presentation.id,
-                                  ),
-                            );
-                            resetExam();
-                          }}
-                        />
-                        <span className="text-sm font-medium min-w-0 flex-1 break-words">
-                          {presentation.file_name}
-                        </span>
-                      </label>
-                    ))}
+                        <ArrowLeft size={15} /> All courses
+                      </Button>
+                      <span className="font-semibold text-sm">
+                        {openPresentationGroup.name}
+                      </span>
+                    </div>
+                    <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                      {openPresentationGroup.items.map((presentation) => (
+                        <label
+                          key={presentation.id}
+                          className="flex items-center gap-3 rounded-xl border p-3 cursor-pointer"
+                        >
+                          <input
+                            type="checkbox"
+                            className="!w-4 !h-4 shrink-0"
+                            checked={selectedPresentationIds.includes(
+                              presentation.id,
+                            )}
+                            onChange={(event) => {
+                              setSelectedPresentationIds((current) =>
+                                event.target.checked
+                                  ? [...current, presentation.id]
+                                  : current.filter(
+                                      (id) => id !== presentation.id,
+                                    ),
+                              );
+                              resetExam();
+                            }}
+                          />
+                          <span className="text-sm font-medium min-w-0 flex-1 break-words">
+                            {presentation.file_name}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="course-card-grid">
+                    {presentationGroups.map((group) => {
+                      const selectedInGroup = group.items.filter((item) =>
+                        selectedPresentationIds.includes(item.id),
+                      ).length;
+
+                      return (
+                        <button
+                          type="button"
+                          key={group.key}
+                          className="course-card"
+                          onClick={() => setOpenPresentationCourse(group.key)}
+                        >
+                          <span className="icon-box lilac">
+                            <BookOpen size={18} />
+                          </span>
+                          <span className="min-w-0">
+                            <span className="block font-semibold text-sm break-words">
+                              {group.name}
+                            </span>
+                            <span className="small block mt-1">
+                              {group.items.length} presentation
+                              {group.items.length === 1 ? "" : "s"}
+                              {selectedInGroup > 0
+                                ? ` · ${selectedInGroup} selected`
+                                : ""}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1422,6 +1511,11 @@ export function ExamPreparation() {
                 />
               </div>
 
+              {visualNotice && (
+                <p className="empty-note mb-5" role="status">
+                  {visualNotice}
+                </p>
+              )}
               {remainingSeconds !== null && <div className={`exam-countdown ${remainingSeconds <= 60 ? "urgent" : ""}`} role="timer" aria-label="Remaining exam time"><span className="flex items-center gap-2"><Clock size={17} />Time remaining</span><strong>{Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, "0")}</strong></div>}
               <div className="space-y-7">
                 {questions.map((question, index) => (

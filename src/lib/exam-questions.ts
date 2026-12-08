@@ -1,0 +1,173 @@
+import { validatedVisual, type EducationalVisual } from "@/lib/learning-tools";
+
+export const examQuestionTypes = [
+  "multiple_choice",
+  "fill_blank",
+  "complete_sentence",
+  "correct_mistake",
+  "matching",
+  "translation",
+  "short_answer",
+] as const;
+export type ExamQuestionType = (typeof examQuestionTypes)[number];
+
+export type NormalizedExamQuestion = {
+  type: ExamQuestionType;
+  question: string;
+  options: string[];
+  correctAnswer: string;
+  acceptedAnswers: string[];
+  explanation: string;
+  visual?: EducationalVisual;
+  pairs?: { left: string; right: string }[];
+  matchingOptions?: string[];
+};
+
+function record(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function textList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.map((item) => text(item)).filter(Boolean)
+    : [];
+}
+
+/** Gemini sometimes returns a bare array or nests the list one level down. */
+export function extractQuestionList(value: unknown): unknown[] | null {
+  if (Array.isArray(value)) return value;
+  const object = record(value);
+  if (!object) return null;
+  if (Array.isArray(object["questions"])) return object["questions"];
+  for (const key of ["exam", "data", "result"]) {
+    const nested = record(object[key]);
+    if (nested && Array.isArray(nested["questions"])) return nested["questions"];
+  }
+  return null;
+}
+
+/**
+ * Keeps only complete, answerable questions. A question that arrived with a
+ * visual which fails validation is dropped, because its wording depends on it.
+ */
+export function normalizeExamQuestions(
+  raw: unknown[],
+  allowedTypes: readonly string[],
+  options: { requireVisual?: boolean; keepVisuals?: boolean } = {},
+): NormalizedExamQuestion[] {
+  const seen = new Set<string>();
+  const result: NormalizedExamQuestion[] = [];
+
+  for (const item of raw) {
+    const source = record(item);
+    if (!source) continue;
+
+    const type = text(source["type"]) as ExamQuestionType;
+    if (!examQuestionTypes.includes(type) || !allowedTypes.includes(type)) continue;
+
+    const question = text(source["question"]);
+    const explanation = text(source["explanation"]);
+    let correctAnswer = text(source["correctAnswer"]);
+    if (!question || !explanation) continue;
+
+    const key = question.toLocaleLowerCase();
+    if (seen.has(key)) continue;
+
+    const rawVisual = source["visual"];
+    const hasVisualAttempt = rawVisual !== undefined && rawVisual !== null;
+    const visual = options.keepVisuals === false ? undefined : validatedVisual(rawVisual);
+    if (options.requireVisual && !visual) continue;
+    if (options.keepVisuals !== false && hasVisualAttempt && !visual) continue;
+
+    let choiceOptions: string[] = [];
+    let pairs: { left: string; right: string }[] | undefined;
+    let matchingOptions: string[] | undefined;
+
+    if (type === "multiple_choice") {
+      choiceOptions = textList(source["options"]);
+      if (
+        choiceOptions.length !== 4 ||
+        new Set(choiceOptions.map((option) => option.toLocaleLowerCase())).size !== 4 ||
+        !choiceOptions.includes(correctAnswer)
+      ) {
+        continue;
+      }
+    } else if (type === "matching") {
+      const rawPairs = Array.isArray(source["pairs"]) ? source["pairs"] : [];
+      pairs = rawPairs.flatMap((pair) => {
+        const entry = record(pair);
+        const left = text(entry?.["left"]);
+        const right = text(entry?.["right"]);
+        return left && right ? [{ left, right }] : [];
+      });
+      if (
+        pairs.length < 2 ||
+        pairs.length > 5 ||
+        pairs.length !== rawPairs.length ||
+        new Set(pairs.map((pair) => pair.left)).size !== pairs.length ||
+        new Set(pairs.map((pair) => pair.right)).size !== pairs.length
+      ) {
+        continue;
+      }
+      const rights = pairs.map((pair) => pair.right);
+      const supplied = textList(source["matchingOptions"]);
+      const suppliedIsComplete =
+        supplied.length === rights.length && rights.every((right) => supplied.includes(right));
+      matchingOptions = suppliedIsComplete ? supplied : [...rights].reverse();
+      // The answer key is always rebuilt from the pairs so it cannot disagree with them.
+      correctAnswer = JSON.stringify(Object.fromEntries(pairs.map((pair) => [pair.left, pair.right])));
+    } else if (!correctAnswer) {
+      continue;
+    }
+
+    if (!correctAnswer) continue;
+    seen.add(key);
+
+    result.push({
+      type,
+      question,
+      options: choiceOptions,
+      correctAnswer,
+      acceptedAnswers: textList(source["acceptedAnswers"])
+        .filter((answer) => answer.toLocaleLowerCase() !== correctAnswer.toLocaleLowerCase())
+        .slice(0, 15),
+      explanation,
+      ...(visual ? { visual } : {}),
+      ...(pairs ? { pairs } : {}),
+      ...(matchingOptions ? { matchingOptions } : {}),
+    });
+  }
+
+  return result;
+}
+
+/** Swap validated visual questions into the exam without exceeding the requested count. */
+export function mergeVisualQuestions(
+  textQuestions: NormalizedExamQuestion[],
+  visualQuestions: NormalizedExamQuestion[],
+  questionCount: number,
+): NormalizedExamQuestion[] {
+  const visuals = visualQuestions.slice(0, questionCount);
+  const existing = new Set(visuals.map((question) => question.question.toLocaleLowerCase()));
+  const kept = textQuestions
+    .filter((question) => !existing.has(question.question.toLocaleLowerCase()))
+    .slice(0, Math.max(0, questionCount - visuals.length));
+  if (visuals.length === 0) return kept;
+  // Spread the visual questions through the exam instead of grouping them at the end.
+  const merged = [...kept];
+  const step = Math.max(1, Math.floor((kept.length + visuals.length) / visuals.length));
+  visuals.forEach((question, index) => {
+    merged.splice(Math.min(merged.length, index * step + Math.min(1, kept.length)), 0, question);
+  });
+  return merged;
+}
+
+export function visualQuestionTarget(questionCount: number): number {
+  return Math.max(1, Math.min(4, Math.round(questionCount / 4)));
+}

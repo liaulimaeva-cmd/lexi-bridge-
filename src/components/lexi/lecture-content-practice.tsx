@@ -1,4 +1,6 @@
 
+import { AiProgress, ErrorState } from "./states";
+import { aiFailureKindFromMessage } from "@/lib/ai-errors";
 import { useEffect, useState } from "react";
 import {
   BookOpen,
@@ -559,14 +561,16 @@ async function saveCompletedSession(
 </p>
 
 
-              {error && (
-                <p className="text-sm text-destructive mb-4" role="alert">
-                  {error}
-                </p>
+              <AiProgress active={generating} label="Creating practice questions from your material" />
+              {!generating && (
+                <ErrorState
+                  message={error}
+                  onRetry={aiFailureKindFromMessage(error) ? () => void startPractice() : undefined}
+                />
               )}
 
 <Button
-  className="w-full"
+  className="w-full mt-4"
   onClick={() => void startPractice()}
   disabled={
     generating ||

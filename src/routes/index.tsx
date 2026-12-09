@@ -5,7 +5,7 @@ export const Route = createFileRoute("/")({
   head: () =>
     pageHead(
       "Lexi Bridge",
-      "Understand Every Lecture. Master Every Word. English and Korean lecture learning for international students.",
+      "The AI-powered academic learning platform for international students. Understand lectures, master concepts, prepare for exams and study with confidence.",
     ),
   component: Landing,
 });

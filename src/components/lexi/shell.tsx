@@ -1,6 +1,5 @@
-
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   LayoutDashboard,
   Mic,
@@ -16,20 +15,58 @@ import {
   Menu,
   X,
   Bell,
-  ArrowUpRight,
   LogOut,
   LogIn,
-  Target,
+  TrendingUp,
   BookA,
   LifeBuoy,
   Network,
   Presentation,
   ClipboardList,
+  ChevronDown,
+  PanelLeftClose,
+  PanelLeftOpen,
+  AudioLines,
+  LibraryBig,
+  PencilLine,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoSymbol } from "./logo";
 import { useProfile, useSignOut } from "@/hooks/use-student";
 import { initials } from "@/lib/auth-helpers";
+import {
+  activeGroupId,
+  isActivePath,
+  navigationSections,
+  type NavIcon,
+  type NavLink,
+} from "@/lib/navigation";
+
+const icons: Record<NavIcon, LucideIcon> = {
+  overview: LayoutDashboard,
+  courses: BookOpen,
+  calendar: CalendarDays,
+  studio: AudioLines,
+  live: Mic,
+  lectures: Library,
+  notes: Sparkles,
+  recovery: LifeBuoy,
+  slides: Presentation,
+  library: LibraryBig,
+  dictionary: BookA,
+  vocabulary: Languages,
+  practice: Layers,
+  concept: Network,
+  assignment: ClipboardList,
+  exam: GraduationCap,
+  lecturePractice: PencilLine,
+  progress: TrendingUp,
+  settings: Settings,
+  help: CircleHelp,
+};
+
+const COLLAPSE_KEY = "lexi-sidebar-collapsed";
 
 export function Brand() {
   return (
@@ -37,38 +74,10 @@ export function Brand() {
       <span className="brand-mark">
         <LogoSymbol />
       </span>
-      <span>LEXI BRIDGE</span>
+      <span className="brand-name">Lexi Bridge</span>
     </Link>
   );
 }
-
-
-const navigation = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/live-lecture", label: "Live Lecture", icon: Mic },
-  { to: "/courses", label: "My Courses", icon: BookOpen },
-  { to: "/lectures", label: "My Lectures", icon: Library },
-  { to: "/notes", label: "AI Notes", icon: Sparkles },
-  { to: "/vocabulary", label: "My Vocabulary", icon: Languages },
-  { to: "/practice", label: "Vocabulary Practice", icon: Layers },
-  {
-    to: "/lecture-content-practice",
-    label: "Lecture Practice",
-    icon: Sparkles,
-  },
-  {
-    to: "/exam-preparation",
-    label: "Exam Preparation",
-    icon: GraduationCap,
-  },
-  { to: "/understanding", label: "Understanding Gaps", icon: Target },
-  { to: "/dictionary", label: "Academic Dictionary", icon: BookA },
-  { to: "/lecture-recovery", label: "Lecture Recovery", icon: LifeBuoy },
-  { to: "/concept-map", label: "Concept Map", icon: Network },
-  { to: "/slide-connections", label: "Slide Connections", icon: Presentation },
-  { to: "/assignments", label: "Assignment Decoder", icon: ClipboardList },
-  { to: "/calendar", label: "Calendar", icon: CalendarDays },
-] as const;
 
 export function Shell({
   children,
@@ -78,19 +87,92 @@ export function Shell({
   title: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  const [noticeOpen, setNoticeOpen] = useState(false);
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const [openGroups, setOpenGroups] = useState<Set<string>>(() => {
+    const active = activeGroupId(path);
+    return new Set(active ? [active] : []);
+  });
   const { user, profile, isLoading } = useProfile();
   const signOut = useSignOut();
+
+  // The menu width is a display preference for this device only.
+  useEffect(() => {
+    try {
+      setCollapsed(window.localStorage.getItem(COLLAPSE_KEY) === "1");
+    } catch {
+      /* storage unavailable: keep the default */
+    }
+  }, []);
+
+  // Open the group of the page the student lands on, without closing the others.
+  useEffect(() => {
+    const active = activeGroupId(path);
+    if (active) setOpenGroups((current) => (current.has(active) ? current : new Set(current).add(active)));
+  }, [path]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const setCollapsedPreference = (value: boolean) => {
+    setCollapsed(value);
+    try {
+      window.localStorage.setItem(COLLAPSE_KEY, value ? "1" : "0");
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const toggleGroup = (id: string) => {
+    if (collapsed) {
+      setCollapsedPreference(false);
+      setOpenGroups((current) => new Set(current).add(id));
+      return;
+    }
+    setOpenGroups((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
 
   const displayName = profile?.full_name || user?.email || "";
   const badge = user ? initials(profile?.full_name || user.email) : "";
 
-  return (
-    <div className="shell">
-      <aside className={`sidebar ${open ? "open" : ""}`}>
-        <div className="flex items-center justify-between">
-          <Brand />
+  const renderLink = (link: NavLink, child = false) => {
+    const Icon = icons[link.icon];
+    const active = isActivePath(path, link.to);
+    return (
+      <Link
+        key={link.to}
+        to={link.to}
+        onClick={() => setOpen(false)}
+        className={`nav-item ${child ? "nav-child" : ""} ${active ? "active" : ""}`}
+        aria-current={active ? "page" : undefined}
+        title={collapsed ? link.label : undefined}
+      >
+        <Icon aria-hidden />
+        <span className="nav-text">{link.label}</span>
+        {link.to === "/live-lecture" && <span className="nav-dot" aria-hidden />}
+      </Link>
+    );
+  };
 
+  return (
+    <div className="shell" data-collapsed={collapsed ? "true" : "false"}>
+      {open && <button type="button" className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setOpen(false)} />}
+
+      <aside className={`sidebar ${open ? "open" : ""}`} aria-label="Workspace navigation">
+        <div className="sidebar-head">
+          <Brand />
           <Button
             className="mobile-menu"
             variant="ghost"
@@ -100,125 +182,92 @@ export function Shell({
           >
             <X />
           </Button>
+          <Button
+            className="collapse-toggle"
+            variant="ghost"
+            size="icon"
+            aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
+            aria-pressed={collapsed}
+            title={collapsed ? "Expand navigation" : "Collapse navigation"}
+            onClick={() => setCollapsedPreference(!collapsed)}
+          >
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </Button>
         </div>
 
-        <p className="small ml-11 mt-2">
-          Your learning, without limits.
-        </p>
-
-        <p className="nav-label">WORKSPACE</p>
-
-        <nav>
-          {navigation.map((n) => (
-            <Link
-              key={n.to}
-              to={n.to}
-              onClick={() => setOpen(false)}
-              className={`nav-item ${
-                path === n.to || path.startsWith(`${n.to}/`)
-                  ? "active"
-                  : ""
-              }`}
-            >
-              <n.icon />
-              {n.label}
-
-              {n.to === "/live-lecture" && (
-                <span className="ml-auto size-1.5 rounded-full bg-success" />
-              )}
-            </Link>
+        <nav className="sidebar-nav">
+          {navigationSections.map((section) => (
+            <div key={section.label} className="nav-section">
+              <p className="nav-label">{section.label}</p>
+              {section.entries.map((entry) => {
+                if (!("children" in entry)) return renderLink(entry);
+                const Icon = icons[entry.icon];
+                const expanded = !collapsed && openGroups.has(entry.id);
+                const containsActive = entry.children.some((child) => isActivePath(path, child.to));
+                return (
+                  <div key={entry.id}>
+                    <button
+                      type="button"
+                      className={`nav-item nav-group ${containsActive ? "contains-active" : ""}`}
+                      aria-expanded={expanded}
+                      aria-controls={`nav-group-${entry.id}`}
+                      title={collapsed ? entry.label : undefined}
+                      onClick={() => toggleGroup(entry.id)}
+                    >
+                      <Icon aria-hidden />
+                      <span className="nav-text">{entry.label}</span>
+                      <ChevronDown className={`nav-chevron ${expanded ? "open" : ""}`} aria-hidden />
+                    </button>
+                    <div id={`nav-group-${entry.id}`} className="nav-children" hidden={!expanded}>
+                      {entry.children.map((child) => renderLink(child, true))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           ))}
         </nav>
 
-        <div className="sidebar-bottom">
-          <div className="rounded-lg bg-secondary p-4 mb-6">
-            <Sparkles size={18} className="text-primary mb-2" />
-
-            <p className="font-semibold text-xs">
-              A little progress, every day.
-            </p>
-
-            <p className="small mt-2 leading-relaxed">
-              Your next big idea starts with understanding.
-            </p>
-
-            <Link
-              to="/practice"
-              className="text-primary flex items-center gap-1 text-xs font-semibold mt-3"
-            >
-              Keep learning <ArrowUpRight size={14} />
-            </Link>
-          </div>
-
-          <Link
-            to="/settings"
-            className={`nav-item ${
-              path === "/settings" ? "active" : ""
-            }`}
-          >
-            <Settings />
-            Settings
-          </Link>
-
-          <Link to="/help" className="nav-item">
-            <CircleHelp />
-            Help & Support
-          </Link>
-
-          <div className="student">
-            {user ? (
-              <>
-                <span className="avatar">{badge}</span>
-
-                <div className="flex-1 min-w-0">
-                  <p className="text-xs font-semibold truncate">
-                    {displayName}
-                  </p>
-
-                  <p className="small mt-1 truncate">
-                    {user.email}
-                  </p>
-                </div>
-
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Log out"
-                  title="Log out"
-                  onClick={() => void signOut()}
-                >
-                  <LogOut size={16} />
-                </Button>
-              </>
-            ) : isLoading ? (
-              <span className="avatar" aria-hidden />
-            ) : (
-              <>
-                <span className="avatar" aria-hidden>
-                  <LogIn size={16} />
-                </span>
-
-                <div className="flex-1">
-                  <p className="text-xs font-semibold">
-                    Not signed in
-                  </p>
-
-                  <Link
-                    to="/login"
-                    className="small mt-1 text-primary block"
-                  >
-                    Login
-                  </Link>
-                </div>
-              </>
-            )}
-          </div>
+        <div className="student">
+          {user ? (
+            <>
+              <span className="avatar">{badge}</span>
+              <div className="flex-1 min-w-0 nav-text">
+                <p className="text-xs font-semibold truncate">{displayName}</p>
+                <p className="small mt-1 truncate">{user.email}</p>
+              </div>
+              <Button
+                className="nav-text"
+                variant="ghost"
+                size="icon"
+                aria-label="Log out"
+                title="Log out"
+                onClick={() => void signOut()}
+              >
+                <LogOut size={16} />
+              </Button>
+            </>
+          ) : isLoading ? (
+            <span className="avatar" aria-hidden />
+          ) : (
+            <>
+              <span className="avatar" aria-hidden>
+                <LogIn size={16} />
+              </span>
+              <div className="flex-1 nav-text">
+                <p className="text-xs font-semibold">Not signed in</p>
+                <Link to="/login" className="small mt-1 text-primary block">
+                  Login
+                </Link>
+              </div>
+            </>
+          )}
         </div>
       </aside>
 
       <main className="workspace">
         <header className="topbar">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0">
             <Button
               variant="ghost"
               size="icon"
@@ -228,36 +277,30 @@ export function Shell({
             >
               <Menu />
             </Button>
-
-            <span className="text-muted-foreground">
-              Workspace
-              <span className="mx-3 text-border">/</span>
-              <span className="text-foreground font-medium">
-                {title}
-              </span>
-            </span>
+            <span className="topbar-title truncate">{title}</span>
           </div>
 
-          <div className="flex items-center gap-4">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Notifications"
-              onClick={() =>
-                window.alert(
-                  "You’re all caught up. No new notifications.",
-                )
-              }
-            >
-              <Bell size={19} />
-            </Button>
+          <div className="flex items-center gap-3">
+            <div className="notice-wrap">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Notifications"
+                aria-expanded={noticeOpen}
+                onClick={() => setNoticeOpen((value) => !value)}
+              >
+                <Bell size={19} />
+              </Button>
+              {noticeOpen && (
+                <div className="notice-popover" role="status">
+                  <p className="font-semibold text-sm">You’re all caught up</p>
+                  <p className="small mt-1">No new notifications.</p>
+                </div>
+              )}
+            </div>
 
             {user ? (
-              <Link
-                to="/settings"
-                aria-label="Account settings"
-                className="avatar size-8 text-xs"
-              >
+              <Link to="/settings" aria-label="Account settings" className="avatar size-8 text-xs">
                 {badge}
               </Link>
             ) : (

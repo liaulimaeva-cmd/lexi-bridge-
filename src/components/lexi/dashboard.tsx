@@ -1,6 +1,6 @@
-
-import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
 import {
   Mic,
   ArrowRight,
@@ -8,400 +8,317 @@ import {
   Languages,
   Clock,
   GraduationCap,
-  Brain,
-  Sparkles,
-  ArrowUpRight,
+  ClipboardList,
+  BookA,
+  Layers,
+  FolderOpen,
+  PencilLine,
+  TrendingUp,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Shell } from "./shell";
-import { LogoSymbol } from "./logo";
+import { EmptyState, ErrorState, LoadingState } from "./states";
 import { useProfile } from "@/hooks/use-student";
 import { firstName } from "@/lib/auth-helpers";
-import { getMyLectures } from "@/lib/lectures.functions";
+import { getOverview } from "@/lib/overview.functions";
+import { nextStep, type ActivityKind, type Overview } from "@/lib/overview";
 
-type DashboardTerm = {
-  term: string;
-  translation?: string;
-  definition?: string;
-  context?: string;
+const activityIcons: Record<ActivityKind, LucideIcon> = {
+  lecture: BookOpen,
+  practice: PencilLine,
+  exam: GraduationCap,
+  assignment: ClipboardList,
 };
 
+const quickActions = [
+  { to: "/live-lecture", label: "Start Live Lecture", icon: Mic },
+  { to: "/exam-preparation", label: "Create Mock Exam", icon: GraduationCap },
+  { to: "/assignments", label: "Decode Assignment", icon: ClipboardList },
+  { to: "/practice", label: "Review Vocabulary", icon: Layers },
+  { to: "/dictionary", label: "Academic Dictionary", icon: BookA },
+] as const;
+
+const topicLabels = [
+  { key: "strong", label: "Strong" },
+  { key: "developing", label: "Developing" },
+  { key: "weak", label: "Needs work" },
+  { key: "untested", label: "Not yet tested" },
+] as const;
+
+function formatDate(value: string) {
+  return new Date(value).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function greeting(hour: number) {
+  if (hour < 5) return "Studying late";
+  if (hour < 12) return "Good morning";
+  if (hour < 18) return "Good afternoon";
+  return "Good evening";
+}
+
 export function Dashboard() {
-  const { profile, isLoading: isProfileLoading } = useProfile();
+  const { profile } = useProfile();
   const name = firstName(profile?.full_name);
-
-  const [myLectures, setMyLectures] = useState<
-    Awaited<ReturnType<typeof getMyLectures>>
-  >([]);
-  const [isLoadingLectures, setIsLoadingLectures] = useState(true);
-  const [loadError, setLoadError] = useState("");
-
-  useEffect(() => {
-    const loadLectures = async () => {
-      try {
-        setIsLoadingLectures(true);
-        setLoadError("");
-
-        const result = await getMyLectures();
-        setMyLectures(result);
-      } catch (error) {
-        console.error("Dashboard lectures error:", error);
-        setLoadError("Could not load your lectures. Please try again.");
-      } finally {
-        setIsLoadingLectures(false);
-      }
-    };
-
-    void loadLectures();
-  }, []);
-
-  const allTerms: DashboardTerm[] = myLectures.flatMap((lecture) => {
-    if (!Array.isArray(lecture.academic_terms)) {
-      return [];
-    }
-
-    return lecture.academic_terms as unknown as DashboardTerm[];
-  });
-
-  const totalLectures = myLectures.length;
-  const totalTerms = allTerms.length;
-
-  const totalSeconds = myLectures.reduce(
-    (total, lecture) => total + (Number(lecture.duration) || 0),
-    0,
-  );
-
-  const totalHours = (totalSeconds / 3600).toFixed(1);
-
-  const featuredTerm = allTerms[0];
-
-  const recentLectures = myLectures.slice(0, 3);
-
-  const stats = [
-    {
-      icon: BookOpen,
-      label: "Lectures saved",
-      value: isLoadingLectures || loadError ? "—" : String(totalLectures),
-      hint: "Your saved lectures",
-      color: "",
-    },
-    {
-      icon: Languages,
-      label: "Words collected",
-      value: isLoadingLectures || loadError ? "—" : String(totalTerms),
-      hint: "Academic Terms",
-      color: "lilac",
-    },
-    {
-      icon: Clock,
-      label: "Learning time",
-      value: isLoadingLectures || loadError ? "—" : `${totalHours} hrs`,
-      hint: "Total recorded time",
-      color: "green",
-    },
-  ];
+  const loadOverview = useServerFn(getOverview);
+  const query = useQuery({ queryKey: ["overview"], queryFn: () => loadOverview() });
 
   return (
-    <Shell title="Dashboard">
+    <Shell title="Overview">
       <div className="page-heading">
         <div>
           <h1>
-            {isProfileLoading
-              ? "Welcome back"
-              : name
-                ? `Welcome back, ${name}`
-                : "Welcome back"}
+            {greeting(new Date().getHours())}
+            {name ? `, ${name}` : ""}
           </h1>
-          <p className="sub">
-            Every lecture is a new opportunity. Let’s make it count.
-          </p>
+          <p className="sub">Here is where your studies stand and what to do next.</p>
         </div>
-
         <Button asChild size="lg">
           <Link to="/live-lecture">
             <Mic />
-            Start New Lecture
+            Start Live Lecture
           </Link>
         </Button>
       </div>
 
-      <section className="study-hero">
-        <div>
-          <span className="eyebrow">YOUR LEARNING JOURNEY</span>
-          <h2>
-            Less language barriers.
-            <br />
-            More lightbulb moments.
-          </h2>
-          <p>
-            Turn your lectures into knowledge that stays with you, in a
-            language that feels like home.
-          </p>
-          <Button asChild variant="secondary" className="mt-5">
-            <Link to="/live-lecture">
-              Let’s learn something new <ArrowRight />
+      {query.isPending ? (
+        <div className="panel">
+          <LoadingState label="Loading your overview…" rows={4} />
+        </div>
+      ) : query.isError ? (
+        <ErrorState
+          message={query.error instanceof Error && query.error.message ? query.error.message : "Could not load your overview. Please try again."}
+          onRetry={() => void query.refetch()}
+          retrying={query.isFetching}
+        />
+      ) : (
+        <OverviewBody overview={query.data} />
+      )}
+    </Shell>
+  );
+}
+
+function OverviewBody({ overview }: { overview: Overview }) {
+  const step = nextStep(overview);
+  const testedTopics = overview.topics.strong + overview.topics.developing + overview.topics.weak;
+  const totalTopics = testedTopics + overview.topics.untested;
+
+  const stats = [
+    { icon: FolderOpen, label: "Courses", value: String(overview.totals.courses), tone: "" },
+    { icon: BookOpen, label: "Saved lectures", value: String(overview.totals.lectures), tone: "lilac" },
+    { icon: Languages, label: "Academic terms", value: String(overview.totals.terms), tone: "pink" },
+    { icon: Clock, label: "Recorded", value: `${overview.totals.recordedHours} h`, tone: "green" },
+  ];
+
+  return (
+    <>
+      <section className="next-step" aria-label="Continue learning">
+        <div className="min-w-0">
+          <span className="eyebrow">Continue learning</span>
+          <h2>{step.title}</h2>
+          <p>{step.text}</p>
+        </div>
+        <div className="next-step-actions">
+          <Button asChild size="lg">
+            <Link to={step.to}>
+              {step.action} <ArrowRight />
             </Link>
           </Button>
+          {overview.latestLecture && (
+            <Button asChild variant="outline" size="lg">
+              <Link to="/lectures/$lectureId" params={{ lectureId: overview.latestLecture.id }}>
+                Open latest lecture
+              </Link>
+            </Button>
+          )}
         </div>
-
-        <LogoSymbol className="dashboard-logo" />
       </section>
 
       <div className="stats">
         {stats.map((stat) => (
           <div className="panel stat" key={stat.label}>
-            <span className={`icon-box ${stat.color}`}>
-              <stat.icon size={21} />
+            <span className={`icon-box ${stat.tone}`}>
+              <stat.icon size={20} />
             </span>
             <div>
-              <p className="small">{stat.label}</p>
               <p className="stat-value">{stat.value}</p>
-              <p className="small">{stat.hint}</p>
+              <p className="small">{stat.label}</p>
             </div>
           </div>
         ))}
       </div>
 
       <div className="dashboard-grid">
-        <div>
+        <div className="stack">
           <section className="panel">
             <div className="panel-title">
-              <h2>Recent lectures</h2>
-              <Link
-                to="/lectures"
-                className="text-primary text-xs flex items-center gap-1"
-              >
-                View all <ArrowRight size={14} />
+              <h2>My courses</h2>
+              <Link to="/courses" className="link-more">
+                All courses <ArrowRight size={14} />
               </Link>
             </div>
-
-            {isLoadingLectures ? (
-              <p className="sub text-sm mt-5">Loading your lectures...</p>
-            ) : loadError ? (
-              <p className="text-sm text-destructive mt-5">{loadError}</p>
-            ) : recentLectures.length === 0 ? (
-              <div className="text-center py-8">
-                <BookOpen
-                  size={30}
-                  className="mx-auto text-muted-foreground mb-3"
-                />
-                <h3>No lectures yet</h3>
-                <p className="sub text-sm mt-2">
-                  Your saved lectures will appear here.
-                </p>
-                <Button asChild variant="outline" className="mt-5">
-                  <Link to="/live-lecture">
-                    <Mic />
-                    Record your first lecture
-                  </Link>
+            {overview.courses.length === 0 ? (
+              <EmptyState icon={FolderOpen} title="No courses yet" text="Create a course to keep its lectures and materials together.">
+                <Button asChild variant="outline">
+                  <Link to="/courses">Create a course</Link>
                 </Button>
-              </div>
+              </EmptyState>
             ) : (
-              recentLectures.map((lecture, index) => (
-                <div className="lecture-row" key={lecture.id}>
-                  <span
-                    className={`icon-box ${
-                      index === 1 ? "lilac" : index === 2 ? "green" : ""
-                    }`}
-                  >
-                    <BookOpen size={21} />
-                  </span>
-
-                  <div className="lecture-info">
-                    <h3>{lecture.title}</h3>
-                    <p className="small mb-3">Saved lecture</p>
-
-                    <div className="meta">
-                      <span
-                        className={`badge ${
-                          lecture.lecture_language === "Korean"
-                            ? "korean"
-                            : ""
-                        }`}
-                      >
-                        {lecture.lecture_language}
-                      </span>
-
-                      <span className="small">
-                        {new Date(lecture.created_at).toLocaleDateString()}
-                      </span>
-
-                      <span className="small flex items-center gap-1">
-                        <Clock size={11} />
-                        {Math.floor(lecture.duration / 60)}:
-                        {String(lecture.duration % 60).padStart(2, "0")}
-                      </span>
+              <div className="overview-courses">
+                {overview.courses.slice(0, 4).map((course) => (
+                  <Link key={course.id} to="/courses/$courseId" params={{ courseId: course.id }} className="overview-course">
+                    <h3 className="truncate">{course.name}</h3>
+                    <p className="small">
+                      {course.lectureCount} {course.lectureCount === 1 ? "lecture" : "lectures"} · {course.materialCount}{" "}
+                      {course.materialCount === 1 ? "material" : "materials"}
+                    </p>
+                    <div className="progress-track" aria-hidden>
+                      <div className="progress-fill" style={{ width: `${course.accuracy ?? 0}%` }} />
                     </div>
-                  </div>
-
-                  <Button asChild variant="ghost" size="icon">
-                    <Link
-                      to="/lectures/$lectureId"
-                      params={{ lectureId: lecture.id }}
-                      aria-label={`Open ${lecture.title}`}
-                    >
-                      <ArrowUpRight />
-                    </Link>
-                  </Button>
-                </div>
-              ))
+                    <p className="small">
+                      {course.accuracy === null ? "Not practised yet" : `${course.accuracy}% correct in practice`}
+                      {course.lastActivity ? ` · active ${formatDate(course.lastActivity)}` : ""}
+                    </p>
+                  </Link>
+                ))}
+              </div>
             )}
           </section>
 
-          <div className="panel section-gap">
-            <div className="panel-title">
-              <h2>A little practice goes a long way</h2>
-              <Brain className="text-lilac-foreground" size={20} />
-            </div>
-
-            <p className="sub text-sm">
-              {totalTerms > 0
-                ? `You have collected ${totalTerms} academic ${
-                    totalTerms === 1 ? "term" : "terms"
-                  } from your lectures.`
-                : "Your Academic Terms will appear here after you save your first lecture."}
-              <br />
-              Give them a moment to stick.
-            </p>
-
-            <Button asChild variant="outline" className="mt-5">
-              <Link to="/practice">
-                Practice your vocabulary <ArrowRight />
-              </Link>
-            </Button>
-          </div>
-        </div>
-
-        <div>
           <section className="panel">
             <div className="panel-title">
-              <h2>Your learning overview</h2>
-              <GraduationCap size={20} className="text-primary" />
+              <h2>Recent activity</h2>
             </div>
-
-            <p className="small">Your progress so far.</p>
-
-            <div className="progress-row">
-              <div>
-                <span>Saved lectures</span>
-                <span className="text-muted-foreground">
-                  {isLoadingLectures ? "—" : totalLectures}
-                </span>
-              </div>
-              <div className="progress-track">
-                <div
-                  className="progress-fill words"
-                  style={{
-                    width: `${Math.min(totalLectures * 10, 100)}%`,
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className="progress-row">
-              <div>
-                <span>Academic Terms</span>
-                <span className="text-muted-foreground">
-                  {isLoadingLectures ? "—" : totalTerms}
-                </span>
-              </div>
-              <div className="progress-track">
-                <div
-                  className="progress-fill time"
-                  style={{
-                    width: `${Math.min(totalTerms * 2, 100)}%`,
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className="border-t pt-4 flex gap-2 items-center text-success text-xs">
-              <GraduationCap size={15} />
-              Every saved lecture is a step forward.
-            </div>
+            {overview.activity.length === 0 ? (
+              <EmptyState icon={Clock} title="Nothing here yet" text="Your saved lectures, practice sessions, exams and decoded assignments will appear here." />
+            ) : (
+              <ul className="activity-list">
+                {overview.activity.map((item) => {
+                  const Icon = activityIcons[item.kind];
+                  const body = (
+                    <>
+                      <span className="icon-box small-box">
+                        <Icon size={16} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="activity-title truncate">{item.title}</span>
+                        <span className="small">{item.detail}</span>
+                      </span>
+                      <span className="small shrink-0">{formatDate(item.at)}</span>
+                    </>
+                  );
+                  return (
+                    <li key={item.id}>
+                      {item.lectureId ? (
+                        <Link to="/lectures/$lectureId" params={{ lectureId: item.lectureId }} className="activity-row">{body}</Link>
+                      ) : (
+                        <Link
+                          to={item.kind === "exam" ? "/exam-preparation" : item.kind === "assignment" ? "/assignments" : "/lecture-content-practice"}
+                          className="activity-row"
+                        >
+                          {body}
+                        </Link>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </section>
+        </div>
 
-          <section className="panel word-feature">
-            <div className="flex justify-between">
-              <span className="eyebrow text-lilac-foreground">
-                FROM YOUR LECTURES
-              </span>
-              <Sparkles size={17} className="text-lilac-foreground" />
+        <div className="stack">
+          <section className="panel">
+            <div className="panel-title">
+              <h2>Learning insights</h2>
+              <Link to="/understanding" className="link-more">
+                Details <ArrowRight size={14} />
+              </Link>
             </div>
 
-            {isLoadingLectures ? (
-              <p className="sub text-sm mt-4">Loading your vocabulary...</p>
-            ) : featuredTerm ? (
-              <>
-                <h3>{featuredTerm.term}</h3>
-                <span className="small">Academic term</span>
-
-                {featuredTerm.definition && (
-                  <p>{featuredTerm.definition}</p>
-                )}
-
-                {featuredTerm.translation && (
-                  <p className="text-lilac-foreground text-sm">
-                    {featuredTerm.translation}
-                  </p>
-                )}
-              </>
+            {totalTopics === 0 ? (
+              <EmptyState icon={TrendingUp} title="No insights yet" text="Insights appear once you save a lecture and answer practice or exam questions." />
             ) : (
               <>
-                <h3>Your next word</h3>
-                <p>
-                  Save a lecture to discover your first academic term here.
-                </p>
+                <div className="gap-overview" role="img" aria-label={`${overview.topics.strong} strong, ${overview.topics.developing} developing, ${overview.topics.weak} needing work and ${overview.topics.untested} untested topics`}>
+                  {topicLabels.map((item) =>
+                    overview.topics[item.key] > 0 ? (
+                      <span key={item.key} className={`gap-${item.key}`} style={{ flexGrow: overview.topics[item.key] }} />
+                    ) : null,
+                  )}
+                </div>
+                <div className="insight-legend">
+                  {topicLabels.map((item) => (
+                    <span key={item.key} className={`gap-${item.key}`}>
+                      <i className="gap-dot" /> {item.label} <b>{overview.topics[item.key]}</b>
+                    </span>
+                  ))}
+                </div>
+
+                {overview.focusTopics.length > 0 && (
+                  <div className="insight-block">
+                    <p className="insight-label">Needs improvement</p>
+                    {overview.focusTopics.map((topic) => (
+                      <Link key={topic.lectureId} to="/lectures/$lectureId" params={{ lectureId: topic.lectureId }} className="insight-row">
+                        <span className="truncate">{topic.title}</span>
+                        <span className="small shrink-0">{topic.accuracy}%</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+                {overview.strongTopics.length > 0 && (
+                  <div className="insight-block">
+                    <p className="insight-label">Strong topics</p>
+                    {overview.strongTopics.map((topic) => (
+                      <Link key={topic.lectureId} to="/lectures/$lectureId" params={{ lectureId: topic.lectureId }} className="insight-row">
+                        <span className="truncate">{topic.title}</span>
+                        <span className="small shrink-0">{topic.accuracy}%</span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+
+                <dl className="insight-facts">
+                  <div>
+                    <dt>Vocabulary practised</dt>
+                    <dd>
+                      {overview.vocabulary.practiced} of {overview.vocabulary.total}
+                      {overview.vocabulary.accuracy !== null ? ` · ${overview.vocabulary.accuracy}% correct` : ""}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Mock exams</dt>
+                    <dd>
+                      {overview.exams.taken === 0
+                        ? "None taken yet"
+                        : `${overview.exams.taken} taken · average ${overview.exams.averageScore}% · latest ${overview.exams.lastScore}%`}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Dictionary entries</dt>
+                    <dd>{overview.totals.dictionary}</dd>
+                  </div>
+                </dl>
               </>
             )}
+          </section>
 
-            <Link
-              to="/vocabulary"
-              className="text-lilac-foreground flex gap-1 items-center text-xs font-semibold mt-4"
-            >
-              Explore your vocabulary <ArrowRight size={14} />
-            </Link>
+          <section className="panel">
+            <div className="panel-title">
+              <h2>Quick actions</h2>
+            </div>
+            <div className="quick-actions">
+              {quickActions.map((action) => (
+                <Link key={action.to} to={action.to} className="quick-action">
+                  <action.icon size={17} aria-hidden />
+                  <span>{action.label}</span>
+                  <ArrowRight size={14} className="ml-auto" aria-hidden />
+                </Link>
+              ))}
+            </div>
           </section>
         </div>
       </div>
-
-      <div className="quick-links">
-        {[
-          {
-            to: "/notes",
-            icon: Sparkles,
-            title: "Your notes, made clearer",
-            text: "Revisit the key ideas from class.",
-          },
-          {
-            to: "/vocabulary",
-            icon: Languages,
-            title: "Build your academic voice",
-            text: "One new word at a time.",
-          },
-          {
-            to: "/practice",
-            icon: Brain,
-            title: "Make knowledge stick",
-            text: "A quick practice, a lasting impact.",
-          },
-        ].map((item) => (
-          <Link
-            key={item.to}
-            to={item.to}
-            className="panel quick-link"
-          >
-            <span className="icon-box">
-              <item.icon size={19} />
-            </span>
-            <div className="flex-1">
-              <h3 className="text-xs">{item.title}</h3>
-              <p>{item.text}</p>
-            </div>
-            <ArrowUpRight size={16} className="text-muted-foreground" />
-          </Link>
-        ))}
-      </div>
-    </Shell>
+    </>
   );
 }

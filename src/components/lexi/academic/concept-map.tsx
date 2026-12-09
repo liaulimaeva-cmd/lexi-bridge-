@@ -1,3 +1,4 @@
+import { AiProgress, ErrorState, LoadingState } from "../states";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -150,16 +151,14 @@ export function ConceptMap() {
         </div>
       </div>
 
-      {rebuild.isError && <p className="text-sm text-destructive mb-4" role="alert">{errorText(rebuild.error, "Could not rebuild the map.")}</p>}
+      <AiProgress active={rebuild.isPending} label="Rebuilding your concept map" />
+      {rebuild.isError && <ErrorState message={errorText(rebuild.error, "Could not rebuild the map.")} onRetry={() => rebuild.mutate()} />}
       {!courseId ? (
         <div className="panel text-center"><Network size={28} className="mx-auto mb-3" /><p className="sub">Choose a course to see its concept map.</p></div>
       ) : map.isPending ? (
-        <p className="panel text-center text-muted-foreground">Reading your materials and building the map. This can take a moment...</p>
+        <div className="panel"><AiProgress active label="Reading your materials and building the map" /><LoadingState label="Reading your materials and building the map. This can take a moment..." /></div>
       ) : map.isError ? (
-        <div className="panel text-center" role="alert">
-          <p>{errorText(map.error, "Could not build this concept map.")}</p>
-          <Button className="mt-4" variant="outline" onClick={() => void map.refetch()}>Try again</Button>
-        </div>
+        <ErrorState message={errorText(map.error, "Could not build this concept map.")} onRetry={() => void map.refetch()} retrying={map.isFetching} />
       ) : !map.data.map ? (
         <p className="panel text-center text-muted-foreground">This course has no lecture transcripts or presentations with readable text yet.</p>
       ) : (

@@ -1,3 +1,4 @@
+import { AiProgress, ErrorState, LoadingState } from "../states";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -112,13 +113,14 @@ export function SlideConnections() {
         )}
       </div>
 
-      {rematch.isError && <p className="text-sm text-destructive mb-4" role="alert">{errorText(rematch.error, "Could not match again.")}</p>}
+      <AiProgress active={rematch.isPending} label="Matching slides to the transcript again" />
+      {rematch.isError && <ErrorState message={errorText(rematch.error, "Could not match again.")} onRetry={() => rematch.mutate()} />}
       {!presentationId || !lectureId ? (
         <div className="panel text-center"><Presentation size={28} className="mx-auto mb-3" /><p className="sub">Choose a presentation and its lecture to connect them.</p></div>
       ) : connection.isPending ? (
-        <p className="panel text-center text-muted-foreground">Matching slides to the transcript...</p>
+        <div className="panel"><AiProgress active label="Matching each slide to the lecture transcript" /><LoadingState label="Matching slides to the transcript..." /></div>
       ) : connection.isError ? (
-        <p className="panel text-center text-muted-foreground" role="alert">{errorText(connection.error, "Could not connect these materials.")}</p>
+        <ErrorState message={errorText(connection.error, "Could not connect these materials.")} onRetry={() => void connection.refetch()} retrying={connection.isFetching} />
       ) : connection.data.problem || !slide ? (
         <p className="panel text-center text-muted-foreground">{connection.data.problem ?? "No slides were found in this presentation."}</p>
       ) : (

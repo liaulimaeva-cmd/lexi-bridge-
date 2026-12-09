@@ -1,3 +1,4 @@
+import { AiProgress, ErrorState, LoadingState } from "../states";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -58,7 +59,7 @@ export function Understanding() {
   const counts = Object.fromEntries(order.map((status) => [status, topics.filter((topic) => topic.status === status).length])) as Record<UnderstandingStatus, number>;
 
   return (
-    <Shell title="Understanding Gaps">
+    <Shell title="Learning Progress">
       <div className="page-heading">
         <div>
           <h1>Where you stand</h1>
@@ -70,9 +71,9 @@ export function Understanding() {
       </div>
 
       {query.isPending ? (
-        <p className="panel text-center text-muted-foreground">Analysing your results...</p>
+        <div className="panel"><AiProgress active label="Analysing your practice and exam answers" /><LoadingState label="Analysing your results..." /></div>
       ) : query.isError ? (
-        <p className="panel text-center text-muted-foreground" role="alert">Could not analyse your results. Please try again.</p>
+        <ErrorState message={query.error instanceof Error && query.error.message ? query.error.message : "Could not analyse your results. Please try again."} onRetry={() => void query.refetch()} retrying={query.isFetching} />
       ) : topics.length === 0 ? (
         <div className="panel text-center">
           <Target size={28} className="mx-auto mb-3" />
@@ -81,7 +82,8 @@ export function Understanding() {
         </div>
       ) : (
         <>
-          {refresh.isError && <p className="text-sm text-destructive mb-4" role="alert">Could not update the analysis. Showing the last result.</p>}
+          <AiProgress active={refresh.isPending} label="Updating your understanding analysis" />
+          {refresh.isError && <ErrorState message={`${refresh.error instanceof Error && refresh.error.message ? refresh.error.message : "Could not update the analysis."} Showing the last result.`} onRetry={() => refresh.mutate()} />}
           <section className="panel mb-6">
             <div className="gap-overview" role="img" aria-label={order.map((status) => `${labels[status]}: ${counts[status]}`).join(", ")}>
               {order.map((status) => counts[status] > 0 && <span key={status} className={`gap-${status}`} style={{ flexGrow: counts[status] }} />)}

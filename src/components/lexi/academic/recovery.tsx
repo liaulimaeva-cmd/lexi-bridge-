@@ -1,3 +1,4 @@
+import { AiProgress, ErrorState, LoadingState } from "../states";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -73,7 +74,7 @@ export function LectureRecovery({ lectureId, segment }: { lectureId?: string; se
       </div>
 
       {!lectureId ? null : lecture.isPending ? (
-        <p className="panel text-center text-muted-foreground">Loading transcript...</p>
+        <div className="panel"><LoadingState label="Loading transcript..." /></div>
       ) : lecture.isError ? (
         <p className="panel text-center text-muted-foreground" role="alert">Could not load this lecture.</p>
       ) : segments.length === 0 ? (
@@ -113,8 +114,9 @@ export function LectureRecovery({ lectureId, segment }: { lectureId?: string; se
                   <MessageSquareQuote size={15} /> {language.isPending ? "Decoding..." : passage ? "Decode professor's language" : "Decode whole lecture"}
                 </Button>
               </div>
-              {recovery.isError && <p className="text-sm text-destructive mt-3" role="alert">{errorText(recovery.error, "Could not explain this passage.")}</p>}
-              {language.isError && <p className="text-sm text-destructive mt-3" role="alert">{errorText(language.error, "Could not decode this lecture.")}</p>}
+              <div className="mt-3"><AiProgress active={recovery.isPending} label="Explaining this passage" /><AiProgress active={language.isPending} label="Decoding the professor's language" /></div>
+              {recovery.isError && <div className="mt-3"><ErrorState message={errorText(recovery.error, "Could not explain this passage.")} onRetry={() => recovery.mutate(passage)} /></div>}
+              {language.isError && <div className="mt-3"><ErrorState message={errorText(language.error, "Could not decode this lecture.")} onRetry={() => language.mutate(passage)} /></div>}
             </div>
 
             {recovery.data && (

@@ -1,4 +1,5 @@
 
+import { geminiFetch } from "@/lib/gemini-client.server";
 import { customLearningSchema, validatedVisual, visualGenerationInstructions, lectureNotesSchema, type EducationalVisual, type ExampleImage } from "@/lib/learning-tools";
 import { extractQuestionList, mergeVisualQuestions, normalizeExamQuestions, visualQuestionTarget } from "@/lib/exam-questions";
 import { createServerFn } from "@tanstack/react-start";
@@ -181,7 +182,7 @@ export const analyzeLectureTerms = createServerFn({
 
     const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
 
-    const response = await fetch(
+    const response = await geminiFetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
@@ -386,7 +387,7 @@ export const generateLectureNotes = createServerFn({
 
     const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
 
-    const response = await fetch(
+    const response = await geminiFetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
@@ -654,7 +655,7 @@ export const generatePresentationNotes = createServerFn({
 
     const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
 
-    const response = await fetch(
+    const response = await geminiFetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
@@ -952,7 +953,7 @@ export const analyzeSelectedAcademicTerm = createServerFn({
 
     const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
 
-    const response = await fetch(
+    const response = await geminiFetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
@@ -1353,7 +1354,7 @@ const questionLanguage =
         "Create realistic university-level scenarios where the student must apply concepts from the lectures to solve a problem or make a decision. Provide a model answer as correctAnswer. The options array must be empty.",
     };
 
-    const response = await fetch(
+    const response = await geminiFetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
@@ -1600,7 +1601,7 @@ export const extractCalendarEventsFromLecture = createServerFn({
     }).format(new Date(lecture.created_at));
 
     // 4. Ask Gemini to extract academic events.
-    const response = await fetch(
+    const response = await geminiFetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
@@ -2309,79 +2310,21 @@ ${data.topic}`,
 
     
 async function askGemini(prompt: string, temperature = 0.2) {
-  const retryableStatuses = new Set([429, 500, 502, 503, 504]);
-  const retryDelays = [2000, 4000, 8000];
-
-  let response: Response | undefined;
-
-  for (let attempt = 0; attempt <= 3; attempt++) {
-    try {
-      response = await fetch(geminiUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: prompt }, ...data.exampleImages.map((image) => ({ inline_data: { mime_type: image.mimeType, data: image.data } }))] }],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature,
-          },
-        }),
-      });
-    } catch (error) {
-      console.error(
-        `Gemini network error (attempt ${attempt + 1}/4):`,
-        error,
-      );
-
-      if (attempt < 3) {
-        await new Promise((resolve) =>
-          setTimeout(resolve, retryDelays[attempt]),
-        );
-        continue;
-      }
-
-      throw new Error(
-        "Gemini is temporarily unavailable. Your study materials are safe. Please try again in a moment.",
-      );
-    }
-
-    if (response.ok) {
-      break;
-    }
-
-    const errorText = await response.text();
-
-    console.error(
-      `Gemini exam generation error (attempt ${attempt + 1}/4):`,
-      errorText,
-    );
-
-    if (retryableStatuses.has(response.status) && attempt < 3) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, retryDelays[attempt]),
-      );
-      continue;
-    }
-
-    if (retryableStatuses.has(response.status)) {
-      throw new Error(
-        "AI is temporarily busy. Your study materials are safe. Please try again in a moment.",
-      );
-    }
-
-    throw new Error(
-      "Gemini could not process your study materials. Please check your API connection and try again.",
-    );
-  }
-
-  if (!response || !response.ok) {
-    throw new Error(
-      "AI is temporarily busy. Your study materials are safe. Please try again in a moment.",
-    );
-  }
+  // Retries, backoff, the fallback model and classified errors live in geminiFetch.
+  const response = await geminiFetch(geminiUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey,
+    },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }, ...data.exampleImages.map((image) => ({ inline_data: { mime_type: image.mimeType, data: image.data } }))] }],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature,
+      },
+    }),
+  });
 
   const result = await response.json();
 

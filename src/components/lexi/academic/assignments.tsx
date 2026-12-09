@@ -1,3 +1,4 @@
+import { AiProgress, ErrorState, LoadingState } from "../states";
 import { useRef, useState, type ChangeEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -132,12 +133,13 @@ export function Assignments() {
             <Button disabled={!canDecode || decoding.isPending} onClick={() => decoding.mutate()}>
               <Sparkles size={15} /> {decoding.isPending ? "Decoding..." : "Decode assignment"}
             </Button>
-            {decoding.isError && <p className="text-sm text-destructive mt-3" role="alert">{errorText(decoding.error, "Could not decode this assignment.")}</p>}
+            <div className="mt-3"><AiProgress active={decoding.isPending} label="Decoding your assignment instructions" />
+            {decoding.isError && <ErrorState message={errorText(decoding.error, "Could not decode this assignment.")} onRetry={() => decoding.mutate()} />}</div>
           </div>
 
           <div className="panel">
             <h2>Saved assignments</h2>
-            {saved.isPending ? <p className="small mt-3">Loading...</p>
+            {saved.isPending ? <LoadingState label="Loading saved assignments..." rows={2} />
               : saved.isError ? <p className="text-sm text-destructive mt-3" role="alert">Could not load saved assignments.</p>
               : saved.data.length === 0 ? <p className="small mt-3">Decoded assignments you save will appear here.</p>
               : (

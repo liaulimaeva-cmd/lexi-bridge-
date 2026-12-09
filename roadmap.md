@@ -22,3 +22,15 @@
 - [x] Slide-to-Lecture Connection using existing presentations/transcripts, similarity matching, uncertainty, and section links.
 - [x] Focused rule/component tests (58 passing) and signed-out browser checks of every new screen.
 - [ ] Verify with a real student session: sign-in, live Deepgram pause/resume, Gemini generation for exams and each new tool, uploads, and saving/reading the new private tables. Blocked: this user-managed Supabase project cannot provide an agent student session.
+
+## Product redesign and reliability (Dec 2026)
+- [x] Audit routes, features and Gemini call sites before changing structure.
+- [x] Gemini reliability: one request path with timeout, exponential backoff, Retry-After, bounded attempts, fallback model and distinct messages; tests added.
+- [x] AI progress, retry buttons and preserved input on exams, lecture practice, notes and the six study tools.
+- [x] Simplified, grouped, collapsible menu with every existing screen kept at its address.
+- [x] Overview rebuilt from real student data with empty states.
+- [x] New public home page and updated positioning.
+- [x] Unified palette, shared loading/empty/error states, responsive checks at desktop, tablet and phone widths.
+- [ ] Verify with a real student session: Overview numbers against real records, Gemini retry/fallback against the live service (including that the fallback model answers for the student's key), and visual mock-exam generation. Blocked: this user-managed Supabase project cannot provide an agent student session.
+- [ ] Retry only the visual questions of an already generated mock exam (today a failed visual step keeps the text exam and shows a notice; retrying visuals means generating again).
+- [ ] Move remaining screens' plain "Loading..." text and inline error paragraphs (courses, lectures, vocabulary, calendar, settings) onto the shared state components.

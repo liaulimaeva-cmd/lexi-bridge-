@@ -121,12 +121,12 @@ export function Account({ mode }: { mode: AccountMode }) {
         <div>
           <HeroLogo />
           <h2 className="text-4xl mt-5 leading-snug">
-            Understand Every Lecture.
+            Understand lectures.
             <br />
-            Master Every Word.
+            Master concepts.
           </h2>
           <p className="mt-5 leading-relaxed">
-            Knowledge has no borders. Neither should your learning.
+            Prepare for exams and study with confidence, in the language you think in.
           </p>
         </div>
       </section>

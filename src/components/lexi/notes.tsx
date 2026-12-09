@@ -1,4 +1,6 @@
 
+import { AiProgress, ErrorState } from "./states";
+import { aiFailureKindFromMessage } from "@/lib/ai-errors";
 import { useEffect, useState } from "react";
 import { Sparkles, BookOpen, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -433,11 +435,17 @@ disabled={
 )}
           </div>
 
-          {error && (
-            <p className="empty-note mt-4" role="alert">
-              {error}
-            </p>
+          {!isGenerating && error && (
+            <div className="mt-4">
+              <ErrorState
+                message={error}
+                onRetry={aiFailureKindFromMessage(error) ? () => void handleGenerateNotes() : undefined}
+              />
+            </div>
           )}
+          <div className="mt-4">
+            <AiProgress active={isGenerating} label="Writing your Standard and Simple notes" />
+          </div>
 
           {isGenerating ? (
             <section className="panel notes-body mt-5">

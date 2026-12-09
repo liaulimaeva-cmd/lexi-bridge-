@@ -4,8 +4,8 @@ import { pageHead } from "@/lib/sample-data";
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () =>
     pageHead(
-      "Student Dashboard",
-      "Your Lexi Bridge lectures, vocabulary, notes and learning progress in one place.",
+      "Overview",
+      "Your courses, recent activity, learning insights and next steps in Lexi Bridge.",
     ),
   component: Dashboard,
 });

@@ -1,4 +1,6 @@
 
+import { AiProgress, ErrorState } from "./states";
+import { aiFailureKindFromMessage } from "@/lib/ai-errors";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import {
@@ -1454,17 +1456,16 @@ export function ExamPreparation() {
                 </p>
               </div>
 
-              {error && (
-                <p
-                  className="text-sm text-destructive mb-4"
-                  role="alert"
-                >
-                  {error}
-                </p>
+              <AiProgress active={generating} label="Creating your mock exam: reading your materials, writing questions, then checking them" />
+              {!generating && (
+                <ErrorState
+                  message={error}
+                  onRetry={aiFailureKindFromMessage(error) ? () => void startExam() : undefined}
+                />
               )}
 
               <Button
-                className="w-full"
+                className="w-full mt-4"
                 onClick={() => void startExam()}
                 disabled={
                   generating ||

@@ -42,3 +42,8 @@ use the editor.
 - AI output is filtered against the student's real records before display or saving (concept sources, quoted assignment evidence, phrases present in the transcript); statuses in the Understanding Gap Detector are computed from answers, never chosen by the model.
 - Cache AI analyses with a source signature (`sourceSignature`) in their own owner-only table and regenerate only when the inputs change.
 - Transcript timestamps are estimated from text position and lecture duration because no word timings are stored; always label them as approximate.
+- Every Gemini `generateContent` request goes through `geminiFetch` (`src/lib/gemini-client.server.ts`); failure kinds, retry timing and student-facing messages live in browser-safe `src/lib/ai-errors.ts`. One retry/fallback policy, and each failure keeps its own message.
+- Async screens use `LoadingState`, `EmptyState`, `ErrorState` and `AiProgress` from `src/components/lexi/states.tsx`; this keeps loading, empty, error and retry behaviour identical everywhere.
+- The workspace menu is data in `src/lib/navigation.ts`; every screen appears there exactly once (tested), and regrouping never changes a URL.
+- Overview reads only through `getOverview` and the pure `buildOverview` in `src/lib/overview.ts`; it shows empty states, never sample values.
+- Colours come from the tokens in `src/styles.css`; Tailwind's pink and purple scales are remapped there to the palette, so do not add raw hex colours to components.

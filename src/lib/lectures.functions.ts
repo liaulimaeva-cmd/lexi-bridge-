@@ -1,4 +1,5 @@
 
+import { geminiFetch } from "@/lib/gemini-client.server";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAuthClientMiddleware } from "@/lib/auth.functions";
@@ -1223,7 +1224,7 @@ async function extractPdfTextWithGemini(
 ): Promise<string> {
   const base64 = Buffer.from(bytes).toString("base64");
 
-  const response = await fetch(
+  const response = await geminiFetch(
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
     {
       method: "POST",

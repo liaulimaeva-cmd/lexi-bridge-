@@ -1,3 +1,4 @@
+import { geminiFetch } from "@/lib/gemini-client.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
@@ -53,33 +54,18 @@ export async function askAcademicGemini<T>({
   const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent";
 
   async function request(text: string): Promise<unknown> {
-    let lastStatus = 0;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      let response: Response;
-      try {
-        response = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text }, ...files.map((file) => ({ inline_data: { mime_type: file.mimeType, data: file.data } }))] }],
-            generationConfig: { responseMimeType: "application/json", temperature },
-          }),
-        });
-      } catch {
-        if (attempt < 2) continue;
-        throw new Error("Gemini is temporarily unavailable. Please try again.");
-      }
-      lastStatus = response.status;
-      if (response.ok) {
-        const result: unknown = await response.json();
-        const textResult = generatedText(result);
-        if (!textResult) throw new Error("Gemini returned an empty response.");
-        return parseJson(textResult);
-      }
-      if (![429, 500, 502, 503, 504].includes(response.status) || attempt === 2) break;
-    }
-    console.error("Academic Gemini request failed with status", lastStatus);
-    throw new Error("Gemini could not complete this analysis. Please try again.");
+    const response = await geminiFetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text }, ...files.map((file) => ({ inline_data: { mime_type: file.mimeType, data: file.data } }))] }],
+        generationConfig: { responseMimeType: "application/json", temperature },
+      }),
+    });
+    const result: unknown = await response.json();
+    const textResult = generatedText(result);
+    if (!textResult) throw new Error("Gemini returned an empty response. Please try again.");
+    return parseJson(textResult);
   }
 
   let generated: unknown;

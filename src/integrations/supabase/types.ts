@@ -276,6 +276,46 @@ export type Database = {
           },
         ]
       }
+      exam_material_analyses: {
+        Row: {
+          analysis: NonNullable<Json>
+          batch_count: number
+          batch_index: number
+          created_at: string
+          id: string
+          source_id: string
+          source_kind: string
+          source_signature: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis: NonNullable<Json>
+          batch_count: number
+          batch_index: number
+          created_at?: string
+          id?: string
+          source_id: string
+          source_kind: string
+          source_signature: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          analysis?: NonNullable<Json>
+          batch_count?: number
+          batch_index?: number
+          created_at?: string
+          id?: string
+          source_id?: string
+          source_kind?: string
+          source_signature?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       exam_sessions: {
         Row: {
           answers: NonNullable<Json>

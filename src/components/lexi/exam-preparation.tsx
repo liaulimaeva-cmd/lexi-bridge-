@@ -1,5 +1,5 @@
 
-import { AiProgress, ErrorState } from "./states";
+import { ErrorState } from "./states";
 import { aiFailureKindFromMessage } from "@/lib/ai-errors";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
@@ -26,6 +26,9 @@ import {
   uploadPresentation,
 } from "@/lib/lectures.functions";
 import { generateMockExam } from "@/lib/gemini.functions";
+import { analyzeExamMaterialBatch, prepareExamMaterials } from "@/lib/exam-materials.functions";
+import { runMaterialPipeline, type PipelineProgress } from "@/lib/exam-pipeline";
+import { ExamBuildProgress } from "./exam-build-progress";
 import {
   getExamSessions,
   saveExamSession,
@@ -85,6 +88,7 @@ type Question = {
   pairs?: MatchingPair[];
   matchingOptions?: string[];
   explanation: string;
+  sourceRefs?: string[];
 };
 
 type SavedAnswer = {
@@ -299,6 +303,9 @@ export function ExamPreparation() {
   const [exampleImages, setExampleImages] = useState<ExampleImage[]>([]);
   const [includeVisuals, setIncludeVisuals] = useState(false);
   const [visualNotice, setVisualNotice] = useState("");
+  const [sourceNotices, setSourceNotices] = useState<string[]>([]);
+  const [coverageNote, setCoverageNote] = useState("");
+  const [buildProgress, setBuildProgress] = useState<PipelineProgress | null>(null);
   const [openPresentationCourse, setOpenPresentationCourse] = useState<
     string | null
   >(null);
@@ -564,6 +571,8 @@ export function ExamPreparation() {
   function resetExam() {
     setDeadline(null); setRemainingSeconds(null); setTimeExpired(false); expiryHandled.current = false;
     setVisualNotice("");
+    setSourceNotices([]);
+    setCoverageNote("");
     setQuestions([]);
     setExamLectureIds([]);
     setExamPresentationIds([]);
@@ -693,16 +702,6 @@ export function ExamPreparation() {
       return;
     }
 
-    if (
-      selectedLectureIds.length > 10 ||
-      selectedPresentationIds.length > 10
-    ) {
-      setError(
-        "You can select up to 10 lectures and 10 presentations.",
-      );
-      return;
-    }
-
     if (selectedQuestionTypes.length === 0) {
       setError("Please select at least one question type.");
       return;
@@ -712,6 +711,25 @@ export function ExamPreparation() {
       setGenerating(true);
       setError("");
       resetExam();
+
+      // Read the selection, then analyse only the parts that are not already saved.
+      const hasSources = selectedLectureIds.length > 0 || selectedPresentationIds.length > 0 || Boolean(selectedCourseId);
+      let skipped: string[] = [];
+      if (hasSources) {
+        const selection = {
+          lectureIds: selectedLectureIds,
+          presentationIds: selectedPresentationIds,
+          ...(selectedCourseId ? { courseId: selectedCourseId } : {}),
+        };
+        const { problems } = await runMaterialPipeline({
+          prepare: () => prepareExamMaterials({ data: selection }),
+          analyse: (source, batchIndex) => analyzeExamMaterialBatch({ data: { kind: source.kind, id: source.id, batchIndex } }),
+          onProgress: setBuildProgress,
+        });
+        skipped = problems.map((problem) => `"${problem.title}" was left out. ${problem.reason}`);
+      } else {
+        setBuildProgress({ stage: "writing", sourceCount: 0, reusedSources: 0, sourcesDone: 0, sourcesToAnalyse: 0, partsDone: 0, partsTotal: 0, currentTitle: "", problems: [] });
+      }
 
       const result = await generateMockExam({
         data: {
@@ -729,8 +747,21 @@ export function ExamPreparation() {
         },
       });
 
+      setBuildProgress((current) => (current ? { ...current, stage: "finishing" } : current));
       setQuestions(result.questions as Question[]);
       setVisualNotice(result.visualNotice ?? "");
+      setSourceNotices([...new Set([...skipped, ...(result.sourceNotices ?? [])])]);
+      setCoverageNote(
+        result.processing?.mode === "staged"
+          ? `Built from ${result.processing.sourceCount} source${result.processing.sourceCount === 1 ? "" : "s"}${
+              result.processing.coveredSources > 0 ? `; questions refer to ${result.processing.coveredSources} of them` : ""
+            }.${
+              result.processing.omittedConcepts > 0
+                ? ` ${result.processing.omittedConcepts} lower-priority concepts did not fit this exam — generate again or choose more questions to cover them.`
+                : ""
+            }`
+          : "",
+      );
       const fixedDeadline = examDeadline(timedMode, durationMinutes, Date.now());
       setDeadline(fixedDeadline);
       setRemainingSeconds(remainingExamSeconds(fixedDeadline, Date.now()));
@@ -755,6 +786,7 @@ export function ExamPreparation() {
       );
     } finally {
       setGenerating(false);
+      setBuildProgress(null);
     }
   }
 
@@ -1199,6 +1231,22 @@ export function ExamPreparation() {
                       <span className="font-semibold text-sm">
                         {openPresentationGroup.name}
                       </span>
+                      <button
+                        type="button"
+                        className="text-xs text-primary font-medium"
+                        onClick={() => {
+                          const ids = openPresentationGroup.items.map((item) => item.id);
+                          const allSelected = ids.every((id) => selectedPresentationIds.includes(id));
+                          setSelectedPresentationIds((current) =>
+                            allSelected ? current.filter((id) => !ids.includes(id)) : [...new Set([...current, ...ids])],
+                          );
+                          resetExam();
+                        }}
+                      >
+                        {openPresentationGroup.items.every((item) => selectedPresentationIds.includes(item.id))
+                          ? "Clear this course"
+                          : "Select whole course"}
+                      </button>
                     </div>
                     <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
                       {openPresentationGroup.items.map((presentation) => (
@@ -1458,7 +1506,7 @@ export function ExamPreparation() {
                 </p>
               </div>
 
-              <AiProgress active={generating} label="Creating your mock exam: reading your materials, writing questions, then checking them" />
+              <ExamBuildProgress progress={generating ? buildProgress : null} />
               {!generating && (
                 <ErrorState
                   message={error}
@@ -1518,6 +1566,18 @@ export function ExamPreparation() {
                 <p className="empty-note mb-5" role="status">
                   {visualNotice}
                 </p>
+              )}
+              {(coverageNote || sourceNotices.length > 0) && (
+                <div className="empty-note mb-5" role="status">
+                  {coverageNote && <p>{coverageNote}</p>}
+                  {sourceNotices.length > 0 && (
+                    <ul className="exam-source-notices">
+                      {sourceNotices.map((notice) => (
+                        <li key={notice}><AlertCircle size={14} className="shrink-0" aria-hidden /><span className="min-w-0 break-words">{notice}</span></li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )}
               {remainingSeconds !== null && <div className={`exam-countdown ${remainingSeconds <= 60 ? "urgent" : ""}`} role="timer" aria-label="Remaining exam time"><span className="flex items-center gap-2"><Clock size={17} />Time remaining</span><strong>{Math.floor(remainingSeconds / 60)}:{String(remainingSeconds % 60).padStart(2, "0")}</strong></div>}
               <div className="space-y-7">
@@ -1812,6 +1872,11 @@ export function ExamPreparation() {
                           {question.explanation && (
                             <p className="sub text-sm mt-3">
                               {question.explanation}
+                            </p>
+                          )}
+                          {question.sourceRefs && question.sourceRefs.length > 0 && (
+                            <p className="exam-source-refs">
+                              Source: {question.sourceRefs.join("; ")}
                             </p>
                           )}
                         </div>

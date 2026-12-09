@@ -44,3 +44,14 @@
 - [ ] Verify with a real student session: a Concept Map built from real lectures, visual exam generation across subjects, licensed photo retrieval and its relevance check, and Regenerate visual during a timed exam. Blocked: this user-managed Supabase project cannot provide an agent student session.
 - [ ] Dedicated AI image generation was evaluated and not added: it needs a separate paid provider or key and cannot guarantee accurate academic images. Waiting on the owner's decision.
 - [ ] Regenerate visual is on Mock Exams only; Lecture Practice shows the new visual kinds but has no per-question regenerate button yet.
+
+## Mock exams from a whole course (Dec 9 2026)
+- [x] Found the limits: a fixed 80,000-character check, a 10-file cap on screen, and a silent cut to 10 ids on the server.
+- [x] Token-based processing: slide-aware sections, batches, per-batch analysis, merged course knowledge base, fair question shares, source references on questions.
+- [x] Saved analyses per material (new private table `exam_material_analyses`), reused until the file's text changes.
+- [x] Step-by-step progress with source counts; unreadable or failed files are named and left out.
+- [x] "Select whole course" for presentations.
+- [x] Tests for 1, 5, 10 and 20 presentations, very large files, repeated concepts, formulas and tables, mixed sizes and an unreadable file.
+- [ ] Verify with a real student session and Gemini key: a 10–20 presentation exam end to end, analysis quality, and reuse on the second run. Blocked: this user-managed Supabase project cannot provide an agent student session.
+- [ ] Lecture Practice still uses its own 80,000-character limit; it was left unchanged on purpose and can be moved to the same processing if wanted.
+- [ ] Slide numbers are only available when the uploaded file's text carries them; otherwise questions cite a section number.

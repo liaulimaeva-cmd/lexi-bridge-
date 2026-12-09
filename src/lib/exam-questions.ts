@@ -1,3 +1,4 @@
+import { resolveSourceRefs } from "@/lib/exam-materials";
 import { generatedVisual, validatedVisual, type EducationalVisual } from "@/lib/visual-engine";
 
 export const examQuestionTypes = [
@@ -21,6 +22,8 @@ export type NormalizedExamQuestion = {
   visual?: EducationalVisual;
   pairs?: { left: string; right: string }[];
   matchingOptions?: string[];
+  /** Where the question comes from, e.g. "Week 3.pptx — slide 4"; only set when the sources are known. */
+  sourceRefs?: string[];
 };
 
 function record(value: unknown): Record<string, unknown> | null {
@@ -60,7 +63,7 @@ export function extractQuestionList(value: unknown): unknown[] | null {
 export function normalizeExamQuestions(
   raw: unknown[],
   allowedTypes: readonly string[],
-  options: { requireVisual?: boolean; keepVisuals?: boolean; allowImages?: boolean } = {},
+  options: { requireVisual?: boolean; keepVisuals?: boolean; allowImages?: boolean; sourceTitles?: Record<string, string> } = {},
 ): NormalizedExamQuestion[] {
   const seen = new Set<string>();
   const result: NormalizedExamQuestion[] = [];
@@ -130,6 +133,8 @@ export function normalizeExamQuestions(
 
     if (!correctAnswer) continue;
     seen.add(key);
+    // References are kept only when they name a real source of this exam.
+    const sourceRefs = options.sourceTitles ? resolveSourceRefs(textList(source["sources"]), options.sourceTitles) : [];
 
     result.push({
       type,
@@ -143,6 +148,7 @@ export function normalizeExamQuestions(
       ...(visual ? { visual } : {}),
       ...(pairs ? { pairs } : {}),
       ...(matchingOptions ? { matchingOptions } : {}),
+      ...(sourceRefs.length ? { sourceRefs } : {}),
     });
   }
 

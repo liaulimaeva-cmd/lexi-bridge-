@@ -101,6 +101,9 @@ export const understandingAnalysisSchema = z.object({
 export type UnderstandingAnalysis = z.infer<typeof understandingAnalysisSchema>;
 export type UnderstandingTopic = z.infer<typeof understandingTopicSchema>;
 
+export const conceptRelationTypes = ["cause_effect", "theory_application", "definition_example", "part_of", "contrast", "related"] as const;
+export type ConceptRelationType = (typeof conceptRelationTypes)[number];
+
 export const conceptMapSchema = z.object({
   title: z.string().min(1),
   concepts: z.array(z.object({
@@ -109,13 +112,18 @@ export const conceptMapSchema = z.object({
     definition: z.string().min(1),
     explanation: z.string().min(1),
     topic: z.string().min(1),
+    // Added later; maps saved before then simply have no examples.
+    examples: z.array(z.string().min(1).max(400)).max(3).optional().catch(undefined),
     sources: z.array(z.object({
       kind: z.enum(["lecture", "presentation"]),
       id: z.string(),
       title: z.string(),
     })).min(1),
   })),
-  relationships: z.array(z.object({ from: z.string(), to: z.string(), label: z.string().min(1) })),
+  relationships: z.array(z.object({
+    from: z.string(), to: z.string(), label: z.string().min(1),
+    type: z.enum(conceptRelationTypes).optional().catch(undefined),
+  })),
 });
 export type ConceptMap = z.infer<typeof conceptMapSchema>;
 

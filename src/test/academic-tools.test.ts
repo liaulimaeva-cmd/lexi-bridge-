@@ -51,7 +51,7 @@ describe("mock exam question validation", () => {
       { ...choice, question: "No chart?" },
     ], ["multiple_choice"], { requireVisual: true });
     expect(result).toHaveLength(1);
-    expect(result[0]?.visual?.values).toEqual([12, 30]);
+    expect(result[0]?.visual).toMatchObject({ values: [12, 30] });
   });
   it("rebuilds a matching answer key from its pairs", () => {
     const [question] = normalizeExamQuestions([{ type: "matching", question: "Match", options: [], correctAnswer: "wrong", explanation: "x", pairs: [{ left: "a", right: "1" }, { left: "b", right: "2" }] }], ["matching"]);

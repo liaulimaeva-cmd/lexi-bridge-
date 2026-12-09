@@ -483,34 +483,34 @@ const handleOpenPresentation = async (presentationId: string) => {
     }
   > = {
     lavender: {
-      background: "bg-[#f2efff]",
-      icon: "bg-[#e7e0ff] text-[#8270bd]",
-      border: "border-[#ded5f8]",
+      background: "bg-tint-2-soft",
+      icon: "bg-tint-2-mid text-tint-2-fg",
+      border: "border-tint-2-mid",
     },
     pink: {
-      background: "bg-[#fff0f5]",
-      icon: "bg-[#ffe1ec] text-[#bd7896]",
-      border: "border-[#f3d7e3]",
+      background: "bg-tint-1-soft",
+      icon: "bg-tint-1-mid text-tint-1-fg",
+      border: "border-tint-1-mid",
     },
     peach: {
-      background: "bg-[#fff3eb]",
-      icon: "bg-[#ffe5d5] text-[#c58b67]",
-      border: "border-[#f2ddcf]",
+      background: "bg-tint-3-soft",
+      icon: "bg-tint-3-mid text-tint-3-fg",
+      border: "border-tint-3-mid",
     },
     blue: {
-      background: "bg-[#edf5ff]",
-      icon: "bg-[#dcecff] text-[#6d94bd]",
-      border: "border-[#d5e5f5]",
+      background: "bg-tint-5-soft",
+      icon: "bg-tint-5-mid text-tint-5-fg",
+      border: "border-tint-5-mid",
     },
     green: {
-      background: "bg-[#eef8f1]",
-      icon: "bg-[#dcefe2] text-[#719b7d]",
-      border: "border-[#d5e9da]",
+      background: "bg-tint-4-soft",
+      icon: "bg-tint-4-mid text-tint-4-fg",
+      border: "border-tint-4-mid",
     },
     yellow: {
-      background: "bg-[#fff9e9]",
-      icon: "bg-[#fff0c7] text-[#b3944c]",
-      border: "border-[#f0e4c4]",
+      background: "bg-tint-6-soft",
+      icon: "bg-tint-6-mid text-tint-6-fg",
+      border: "border-tint-6-mid",
     },
   };
 
@@ -524,9 +524,9 @@ const handleOpenPresentation = async (presentationId: string) => {
   };
 
   const noCourseColors = {
-    background: "bg-[#f8f3ed]",
-    icon: "bg-[#eee4d8] text-[#a58a70]",
-    border: "border-[#eadfd2]",
+    background: "bg-muted",
+    icon: "bg-secondary text-muted-foreground",
+    border: "border-border",
   };
 
   return (
@@ -613,84 +613,84 @@ const handleOpenPresentation = async (presentationId: string) => {
                         </div>
 
                         {isSelected && (
-                          <span className="rounded-full bg-white/80 px-2.5 py-1 text-xs font-medium text-primary">
+                          <span className="rounded-full bg-card/80 px-2.5 py-1 text-xs font-medium text-primary">
                             Selected
                           </span>
                         )}
                       </div>
 
-                      <h3 className="mt-4 font-semibold text-base text-[#594653]">
+                      <h3 className="mt-4 font-semibold text-base text-foreground">
                         {course.name}
                       </h3>
 
                       <div className="mt-4 grid grid-cols-2 gap-3">
-                        <div className="rounded-xl bg-white/70 p-3">
-                          <p className="text-xl font-semibold text-[#594653]">
+                        <div className="rounded-xl bg-card/70 p-3">
+                          <p className="text-xl font-semibold text-foreground">
                             {stats.lectureCount}
                           </p>
-                          <p className="text-xs text-[#987f8c]">
+                          <p className="text-xs text-muted-foreground">
                             Lectures
                           </p>
                         </div>
 
-                        <div className="rounded-xl bg-white/70 p-3">
-                          <p className="text-xl font-semibold text-[#594653]">
+                        <div className="rounded-xl bg-card/70 p-3">
+                          <p className="text-xl font-semibold text-foreground">
                             {stats.termCount}
                           </p>
-                          <p className="text-xs text-[#987f8c]">
+                          <p className="text-xs text-muted-foreground">
                             Academic terms
                           </p>
                         </div>
                       </div>
 
-                      <div className="mt-3 rounded-xl bg-white/70 p-3 space-y-2">
+                      <div className="mt-3 rounded-xl bg-card/70 p-3 space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs text-[#987f8c]">
+                          <span className="text-xs text-muted-foreground">
                             Terms practiced
                           </span>
-                          <span className="text-sm font-semibold text-[#594653]">
+                          <span className="text-sm font-semibold text-foreground">
                             {stats.practicedTerms}
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs text-[#987f8c]">
+                          <span className="text-xs text-muted-foreground">
                             Practice attempts
                           </span>
-                          <span className="text-sm font-semibold text-[#594653]">
+                          <span className="text-sm font-semibold text-foreground">
                             {stats.termAttempts}
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs text-[#987f8c]">
+                          <span className="text-xs text-muted-foreground">
                             Correct term answers
                           </span>
-                          <span className="text-sm font-semibold text-[#594653]">
+                          <span className="text-sm font-semibold text-foreground">
                             {stats.termCorrectAnswers}
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs text-[#987f8c]">
+                          <span className="text-xs text-muted-foreground">
                             AI Practice sessions
                           </span>
-                          <span className="text-sm font-semibold text-[#594653]">
+                          <span className="text-sm font-semibold text-foreground">
                             {stats.practiceSessions}
                           </span>
                         </div>
 
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs text-[#987f8c]">
+                          <span className="text-xs text-muted-foreground">
                             AI Practice questions
                           </span>
-                          <span className="text-sm font-semibold text-[#594653]">
+                          <span className="text-sm font-semibold text-foreground">
                             {stats.sessionQuestions}
                           </span>
                         </div>
                       </div>
 
-                      <p className="mt-4 text-xs font-medium text-[#987f8c]">
+                      <p className="mt-4 text-xs font-medium text-muted-foreground">
                         {isSelected
                           ? "Click to show all lectures"
                           : "Click to view course lectures"}
@@ -721,46 +721,46 @@ const handleOpenPresentation = async (presentationId: string) => {
                     </div>
 
                     {isNoCourseSelected && (
-                      <span className="rounded-full bg-white/80 px-2.5 py-1 text-xs font-medium text-primary">
+                      <span className="rounded-full bg-card/80 px-2.5 py-1 text-xs font-medium text-primary">
                         Selected
                       </span>
                     )}
                   </div>
 
-                  <h3 className="mt-4 font-semibold text-base text-[#594653]">
+                  <h3 className="mt-4 font-semibold text-base text-foreground">
                     No course
                   </h3>
 
-                  <p className="text-xs text-[#987f8c] mt-1">
+                  <p className="text-xs text-muted-foreground mt-1">
                     Lectures not assigned to a course
                   </p>
 
                   <div className="mt-4 grid grid-cols-2 gap-3">
-                    <div className="rounded-xl bg-white/70 p-3">
-                      <p className="text-xl font-semibold text-[#594653]">
+                    <div className="rounded-xl bg-card/70 p-3">
+                      <p className="text-xl font-semibold text-foreground">
                         {uncategorizedLectures.length}
                       </p>
-                      <p className="text-xs text-[#987f8c]">Lectures</p>
+                      <p className="text-xs text-muted-foreground">Lectures</p>
                     </div>
 
-                    <div className="rounded-xl bg-white/70 p-3">
-                      <p className="text-xl font-semibold text-[#594653]">
+                    <div className="rounded-xl bg-card/70 p-3">
+                      <p className="text-xl font-semibold text-foreground">
                         {uncategorizedTermCount}
                       </p>
-                      <p className="text-xs text-[#987f8c]">
+                      <p className="text-xs text-muted-foreground">
                         Academic terms
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-3 rounded-xl bg-white/70 p-3">
-                    <p className="text-xs text-[#987f8c]">
+                  <div className="mt-3 rounded-xl bg-card/70 p-3">
+                    <p className="text-xs text-muted-foreground">
                       Assign these lectures to a course using the selector on
                       each lecture card.
                     </p>
                   </div>
 
-                  <p className="mt-4 text-xs font-medium text-[#987f8c]">
+                  <p className="mt-4 text-xs font-medium text-muted-foreground">
                     {isNoCourseSelected
                       ? "Click to show all lectures"
                       : "Click to view unassigned lectures"}
@@ -770,17 +770,17 @@ const handleOpenPresentation = async (presentationId: string) => {
             )}
           </section>
 {courseFilter !== "all" && courseFilter !== "uncategorized" && (
-  <section className="mt-6 rounded-2xl border border-[#eadfe5] bg-[#fffafc] p-5">
+  <section className="mt-6 rounded-2xl border border-border bg-card p-5">
     <div className="flex items-center gap-3 mb-4">
-      <div className="rounded-xl bg-[#f8eaf1] p-3">
-        <FileText className="h-5 w-5 text-[#b77996]" />
+      <div className="rounded-xl bg-secondary p-3">
+        <FileText className="h-5 w-5 text-primary" />
       </div>
 
       <div>
-        <h2 className="font-semibold text-[#594653]">
+        <h2 className="font-semibold text-foreground">
           Course Presentations
         </h2>
-        <p className="text-sm text-[#987f8c]">
+        <p className="text-sm text-muted-foreground">
           Upload slides directly to this course for Mock Exam preparation.
         </p>
       </div>
@@ -821,11 +821,11 @@ const handleOpenPresentation = async (presentationId: string) => {
         .map((item) => (
           <div
   key={item.id}
-  className="flex items-center justify-between gap-3 rounded-xl border bg-white p-3"
+  className="flex items-center justify-between gap-3 rounded-xl border bg-card p-3"
 >
   <div className="flex min-w-0 items-center gap-3">
-    <FileCheck className="h-5 w-5 shrink-0 text-[#b77996]" />
-    <span className="min-w-0 break-all text-sm text-[#594653]">
+    <FileCheck className="h-5 w-5 shrink-0 text-primary" />
+    <span className="min-w-0 break-all text-sm text-foreground">
       {item.file_name}
     </span>
   </div>
@@ -940,7 +940,7 @@ const handleOpenPresentation = async (presentationId: string) => {
 
                       <div className="flex flex-wrap items-center gap-2 mt-2">
                         <span
-                          className={`rounded-full border px-2.5 py-1 text-xs font-medium ${courseColor.background} ${courseColor.border} text-[#765f6b]`}
+                          className={`rounded-full border px-2.5 py-1 text-xs font-medium ${courseColor.background} ${courseColor.border} text-foreground`}
                         >
                           {courseName}
                         </span>
@@ -2401,27 +2401,27 @@ export function LectureDetail({ id }: { id: string }) {
         </Button>
       </div>
 
-      <section className="rounded-2xl border border-[#eadfe5] bg-[#fffafc] p-5 space-y-4">
+      <section className="rounded-2xl border border-border bg-card p-5 space-y-4">
         <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-[#f8eaf1] p-3">
-            <FileText className="h-5 w-5 text-[#b77996]" />
+          <div className="rounded-xl bg-secondary p-3">
+            <FileText className="h-5 w-5 text-primary" />
           </div>
 
           <div className="flex-1">
-            <h2 className="font-semibold text-[#594653]">
+            <h2 className="font-semibold text-foreground">
               Lecture Presentation
             </h2>
-            <p className="text-sm text-[#987f8c]">
+            <p className="text-sm text-muted-foreground">
               Upload slides to improve AI-generated practice questions.
             </p>
           </div>
         </div>
 
         {l.presentation_name ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#eadfe5] bg-white p-3">
-            <FileCheck className="h-5 w-5 shrink-0 text-[#9b7890]" />
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
+            <FileCheck className="h-5 w-5 shrink-0 text-primary" />
 
-            <span className="min-w-0 flex-1 break-all text-sm text-[#594653]">
+            <span className="min-w-0 flex-1 break-all text-sm text-foreground">
               {l.presentation_name}
             </span>
 
@@ -2437,14 +2437,14 @@ export function LectureDetail({ id }: { id: string }) {
             </Button>
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-[#ddc5d2] bg-white p-5 text-center">
-            <FileUp className="mx-auto mb-2 h-7 w-7 text-[#b77996]" />
+          <div className="rounded-xl border border-dashed border-border-strong bg-card p-5 text-center">
+            <FileUp className="mx-auto mb-2 h-7 w-7 text-primary" />
 
-            <p className="mb-1 text-sm font-medium text-[#594653]">
+            <p className="mb-1 text-sm font-medium text-foreground">
               No presentation uploaded yet
             </p>
 
-            <p className="mb-4 text-xs text-[#987f8c]">
+            <p className="mb-4 text-xs text-muted-foreground">
               PDF, PPT, or PPTX · Maximum 20 MB
             </p>
 
@@ -2469,7 +2469,7 @@ export function LectureDetail({ id }: { id: string }) {
         )}
 
         {isUploadingPresentation && (
-          <p className="text-sm text-[#987f8c]">
+          <p className="text-sm text-muted-foreground">
             Uploading your file and extracting presentation text. This may
             take a moment.
           </p>

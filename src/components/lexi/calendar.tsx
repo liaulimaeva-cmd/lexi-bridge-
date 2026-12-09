@@ -568,7 +568,7 @@ export function AcademicCalendar() {
                         className={`rounded-xl px-3 py-2 text-sm border ${
                           recurrenceDays.includes(day.value)
                             ? "bg-purple-200 border-purple-300 text-purple-800"
-                            : "bg-white border-purple-100 text-stone-600"
+                            : "bg-card border-purple-100 text-stone-600"
                         }`}
                       >
                         {day.label}
@@ -718,7 +718,7 @@ export function AcademicCalendar() {
                   <span
                     className={`inline-flex h-7 w-7 items-center justify-center rounded-full text-xs ${
                       isToday
-                        ? "bg-purple-600 text-white"
+                        ? "bg-primary text-primary-foreground"
                         : isSelected
                           ? "bg-purple-100 text-purple-800"
                           : ""

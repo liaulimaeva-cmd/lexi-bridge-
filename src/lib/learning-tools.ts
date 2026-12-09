@@ -23,30 +23,9 @@ export const customLearningSchema = z.object({
   includeVisuals: z.boolean().default(false),
 });
 
-export const educationalVisualSchema = z.object({
-  kind: z.enum(["bar", "line", "table", "process"]),
-  title: z.string().min(1).max(160),
-  labels: z.array(z.string().min(1).max(100)).min(2).max(8),
-  values: z.array(z.number().finite().min(0).max(1e12)).max(8).default([]),
-  xLabel: z.string().max(100).default(""),
-  yLabel: z.string().max(100).default(""),
-  caption: z.string().max(500).default(""),
-}).refine((v) => v.kind === "process" || v.values.length === v.labels.length, "Chart and table data must match labels");
-export type EducationalVisual = z.infer<typeof educationalVisualSchema>;
-export function validatedVisual(value: unknown): EducationalVisual | undefined {
-  const parsed = educationalVisualSchema.safeParse(value);
-  return parsed.success ? parsed.data : undefined;
-}
-
-export const visualGenerationInstructions = `EDUCATIONAL VISUALS:
-For appropriate questions, generate a meaningful visual as JSON in the question's "visual" field:
-{"kind":"bar|line|table|process","title":"...","labels":["...","..."],"values":[10,20],"xLabel":"...","yLabel":"...","caption":"..."}.
-Use bar/line charts for numerical comparisons, tables for classification/comparison, and process diagrams for steps or relationships.
-Charts and tables require one finite nonnegative value per label. Process diagrams use an empty values array. Use 2–8 short labels.
-Generate original, answerable interpretation, identification or comparison tasks. Put all necessary data in the visual, and make the correct answer consistent with it.
-Values from sources must be accurate. When generating a new application example, clearly label invented numbers as hypothetical exercise data, never lecturer facts.
-Caption describes context but must not reveal the answer. For process labeling tasks, replace the tested step with "?"; do not reveal its name elsewhere in the visual.
-Never return HTML, SVG markup, external image URLs, or images unrelated to the question. At least one question must use a visual when visuals are requested.`;
+export {
+  educationalVisualSchema, validatedVisual, generatedVisual, visualGenerationInstructions, type EducationalVisual,
+} from "@/lib/visual-engine";
 
 export function examDeadline(timed: boolean, minutes: number, now: number): number | null {
   if (!timed) return null;

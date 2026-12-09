@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ExamPreparation } from "@/components/lexi/exam-preparation";
 
-const mocks = vi.hoisted(() => ({ generate: vi.fn(), save: vi.fn() }));
+const mocks = vi.hoisted(() => ({ generate: vi.fn(), save: vi.fn(), regenerate: vi.fn() }));
+vi.mock("@/lib/academic.functions", () => ({ regenerateQuestionVisual: mocks.regenerate }));
 vi.mock("@/components/lexi/shell", () => ({ Shell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock("@/lib/lectures.functions", () => ({ getMyCourses: async () => [], getMyLectures: async () => [], getMyPresentations: async () => [], uploadPresentation: vi.fn() }));
 vi.mock("@/lib/gemini.functions", () => ({ generateMockExam: mocks.generate }));
@@ -53,5 +54,32 @@ describe("exam submission flow", () => {
     fireEvent.click(screen.getByRole("button", { name: "Submit Exam" }));
     await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
     expect(screen.getByText("Exam completed!")).toBeInTheDocument();
+  });
+  it("regenerating one visual keeps the question, the chosen answer, the timer and the other questions", async () => {
+    await startExam(true);
+    fireEvent.click(screen.getByRole("button", { name: "○ B" }));
+    const timerBefore = screen.getByRole("timer").textContent;
+    mocks.regenerate.mockResolvedValue({ visual: { kind: "pie", title: "Sample shares", labels: ["A", "B"], values: [12, 30], xLabel: "", yLabel: "", caption: "" }, message: "" });
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate visual" }));
+    await screen.findByText("Sample shares");
+    expect(mocks.generate).toHaveBeenCalledTimes(1);
+    const sent = mocks.regenerate.mock.calls[0]?.[0] as { data: { question: string; correctAnswer: string } };
+    expect(sent.data).toMatchObject({ question: "Which sample is larger?", correctAnswer: "B" });
+    expect(screen.getByText("Which sample is larger?")).toBeInTheDocument();
+    expect(screen.getByRole("timer").textContent).toBe(timerBefore);
+    fireEvent.click(screen.getByRole("button", { name: "Submit Exam" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
+    const call = mocks.save.mock.calls[0]?.[0] as { data: { answers: { answer: string }[]; correctAnswers: number; questions: { question: string; correctAnswer: string; options: string[]; explanation: string; visual: { kind: string } }[] } };
+    expect(call.data.answers[0]?.answer).toBe("B");
+    expect(call.data.correctAnswers).toBe(1);
+    expect(call.data.questions[0]).toMatchObject({ question: "Which sample is larger?", correctAnswer: "B", options: ["A", "B", "C", "D"], explanation: "B has the largest count.", visual: { kind: "pie" } });
+  });
+  it("a failed regeneration leaves the question and its visual as they were", async () => {
+    await startExam(false);
+    mocks.regenerate.mockRejectedValue(new Error("Gemini is busy."));
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate visual" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("left exactly as it was");
+    expect(screen.getByText("Sample counts")).toBeInTheDocument();
+    expect(screen.getByText("Which sample is larger?")).toBeInTheDocument();
   });
 });

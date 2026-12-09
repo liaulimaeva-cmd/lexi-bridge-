@@ -28,6 +28,11 @@ import {
   type UnderstandingTopic,
 } from "@/lib/academic-tools";
 import { askAcademicGemini, base64ToBytes, extractDocxText } from "@/lib/academic-ai.server";
+import {
+  diagramVisualSchema, imageRequestInstructions, imageRequestSchema, noVisualSchema, validatedVisual,
+  visualGenerationInstructions, type EducationalVisual,
+} from "@/lib/visual-engine";
+import { resolveImageRequest } from "@/lib/visual-images.server";
 
 const auth = [supabaseAuthClientMiddleware, requireSupabaseAuth] as const;
 const asJson = (value: unknown) => value as NonNullable<Json>;
@@ -593,13 +598,21 @@ export const getConceptMap = createServerFn({ method: "POST" })
       userId: context.userId,
       schema: conceptMapSchema,
       prompt: `You build a concept map for the university course "${course.name}" from a student's own materials.
-Extract 8 to 24 important academic concepts that are actually taught in the SOURCES. Group them under broad topics (the "topic" field) so related concepts share a topic.
-For each concept give: id (short unique slug), name, definition (one precise sentence), explanation (two simple sentences), topic, and sources: EVERY source in which the concept appears, copying kind, id and title exactly from the source headers. Never invent a source id.
-Add relationships between concepts as {"from":"concept id","to":"concept id","label":"short verb phrase"}, especially links between concepts that come from different lectures.
+Extract 8 to 24 important academic concepts that are actually taught in the SOURCES.
+Group them under 3 to 6 broad academic themes (the "topic" field) so that concepts taught together share a theme. A theme is a subject area, not a lecture title, unless the lecture really is one theme.
+For each concept give: id (short unique slug), name, definition (one precise sentence in simple words), explanation (two to three sentences of academic explanation), examples (0 to 2 examples that the sources themselves give; use an empty array when the sources give none), topic, and sources: EVERY source in which the concept appears, copying kind, id and title exactly from the source headers. Never invent a source id.
+Add relationships between concepts as {"from":"concept id","to":"concept id","label":"short verb phrase","type":"..."}. "from" is the starting idea and "to" the idea it leads to. type is one of:
+- "cause_effect": from causes or changes to
+- "theory_application": from is a theory, model or method and to applies it
+- "definition_example": to is an example or special case of from
+- "part_of": to is a part or component of from
+- "contrast": the two are opposed or commonly confused
+- "related": any other connection stated in the sources
+Only add a relationship the sources actually state or clearly show; do not connect concepts just to make the map look full. Prefer relationships that link concepts from different lectures when the sources support them.
 Use only information in the sources.
 SOURCES:
 ${sources.map((source) => `### kind=${source.kind} id=${source.id} title=${source.title}\n${source.text.slice(0, perSource)}${source.notes ? `\nSTUDY NOTES: ${source.notes}` : ""}`).join("\n\n")}
-Return JSON only: {"title":"...","concepts":[{"id":"...","name":"...","definition":"...","explanation":"...","topic":"...","sources":[{"kind":"lecture","id":"...","title":"..."}]}],"relationships":[{"from":"...","to":"...","label":"..."}]}`,
+Return JSON only: {"title":"...","concepts":[{"id":"...","name":"...","definition":"...","explanation":"...","examples":[],"topic":"...","sources":[{"kind":"lecture","id":"...","title":"..."}]}],"relationships":[{"from":"...","to":"...","label":"...","type":"related"}]}`,
     });
     const titles = new Map(sources.map((source) => [source.id, source]));
     const map = sanitizeConceptMap(generated, new Set(titles.keys()));
@@ -777,4 +790,61 @@ Return JSON only: {"matches":[{"slideNumber":1,"segmentIndex":0}]}`,
     );
     if (saveError) console.error("Could not save slide connections:", saveError.message);
     return { ...base, slides, problem: null, reused: false };
+  });
+
+// --------------------------------------------------
+// Visual Content Engine: regenerate one question's visual
+// --------------------------------------------------
+
+const visualProposalSchema = z.object({ visual: z.union([diagramVisualSchema, imageRequestSchema, noVisualSchema]) });
+
+/**
+ * Creates a visual for ONE question. Only the visual is returned: the question,
+ * its options, answer and explanation are read, never rewritten, so the caller
+ * can swap the visual without touching the exam, its timer or its progress.
+ */
+export const regenerateQuestionVisual = createServerFn({ method: "POST" })
+  .middleware([...auth])
+  .inputValidator((data: unknown) => z.object({
+    question: z.string().trim().min(1).max(4000),
+    options: z.array(z.string().max(600)).max(8).default([]),
+    correctAnswer: z.string().max(3000),
+    explanation: z.string().max(5000).default(""),
+    currentVisual: z.unknown().optional(),
+    subject: z.string().max(200).default(""),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    const current = validatedVisual(data.currentVisual);
+    const proposal = await askAcademicGemini({
+      supabase: context.supabase,
+      userId: context.userId,
+      schema: visualProposalSchema,
+      temperature: 0.4,
+      prompt: `You are the visual designer for a university exam. Produce ONE visual for the question below. You must not change the question in any way.
+${data.subject ? `SUBJECT OR TOPIC: ${data.subject}\n` : ""}QUESTION: ${data.question}
+${data.options.length > 0 ? `ANSWER OPTIONS: ${JSON.stringify(data.options)}\n` : ""}CORRECT ANSWER (never show or hint at it in the visual): ${data.correctAnswer}
+EXPLANATION (for your understanding only): ${data.explanation}
+${current && current.kind !== "image"
+    ? `CURRENT VISUAL DATA: ${JSON.stringify(current)}\nThe question was written for this data. Keep every number, label and relationship the question, the options or the correct answer depend on exactly the same. You may present it more clearly or choose a better-suited kind.`
+    : current
+      ? "The question currently uses a photograph. Find a different, clearer photograph of the same subject, or use a diagram if one fits."
+      : "The question has no visual yet. Add one only if it truly helps the student understand or answer; otherwise return none."}
+${visualGenerationInstructions}
+${imageRequestInstructions}
+The correct answer must remain correct and the visual must be consistent with every answer option. If no accurate, useful visual is possible, return {"visual":{"kind":"none","reason":"short reason for the student"}}.
+Return JSON only: {"visual":{...}}`,
+    });
+
+    const visual = proposal.visual;
+    if (visual.kind === "none") {
+      return { visual: null, message: visual.reason || "A visual would not make this question clearer, so none was added." };
+    }
+    if (visual.kind === "image_request") {
+      const image = await resolveImageRequest({ supabase: context.supabase, userId: context.userId }, visual, data.question);
+      if (!image) {
+        return { visual: null, message: "No licensed photograph that clearly matches this question was found, so nothing was changed." };
+      }
+      return { visual: image as EducationalVisual, message: "" };
+    }
+    return { visual: visual as EducationalVisual, message: "" };
   });

@@ -1,6 +1,7 @@
 
 import { geminiFetch } from "@/lib/gemini-client.server";
-import { customLearningSchema, validatedVisual, visualGenerationInstructions, lectureNotesSchema, type EducationalVisual, type ExampleImage } from "@/lib/learning-tools";
+import { customLearningSchema, generatedVisual, visualGenerationInstructions, lectureNotesSchema, type EducationalVisual, type ExampleImage } from "@/lib/learning-tools";
+import { imageRequestInstructions } from "@/lib/visual-engine";
 import { extractQuestionList, mergeVisualQuestions, normalizeExamQuestions, visualQuestionTarget } from "@/lib/exam-questions";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -1479,7 +1480,7 @@ For question types without answer options, return an empty options array.`,
         options: question.options.map((option) => option.trim()),
         correctAnswer: question.correctAnswer.trim(),
         explanation: question.explanation.trim(),
-        ...(validatedVisual(question.visual) ? { visual: validatedVisual(question.visual) } : {}),
+        ...(generatedVisual(question.visual) ? { visual: generatedVisual(question.visual) } : {}),
       }));
 
     if (questions.length === 0) {
@@ -2353,7 +2354,7 @@ async function askGemini(prompt: string, temperature = 0.2) {
 async function askForQuestions(
   prompt: string,
   temperature: number,
-  options: { requireVisual?: boolean; keepVisuals?: boolean },
+  options: { requireVisual?: boolean; keepVisuals?: boolean; allowImages?: boolean },
 ) {
   let problem = "";
 
@@ -2372,6 +2373,12 @@ async function askForQuestions(
         continue;
       }
 
+      // Photograph requests are searched, licence-checked and relevance-checked before validation.
+      if (options.allowImages) {
+        const { resolveQuestionImages } = await import("@/lib/visual-images.server");
+        await resolveQuestionImages({ supabase: context.supabase, userId: context.userId }, list);
+      }
+
       const valid = normalizeExamQuestions(list, data.questionTypes, options);
 
       if (valid.length > 0) return valid;
@@ -2379,7 +2386,7 @@ async function askForQuestions(
       problem =
         "No question was complete. Each needs an allowed type, a question, a correct answer, an explanation, exactly four distinct options for multiple choice (one equal to correctAnswer)" +
         (options.requireVisual
-          ? ', and a valid "visual" object whose labels and values arrays have the same length (process diagrams use an empty values array).'
+          ? ', and a valid "visual" object that follows one of the listed shapes exactly (for charts the labels and values arrays have the same length; process diagrams use an empty values array).'
           : ".");
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
@@ -2592,10 +2599,11 @@ ${JSON.stringify(studyBlueprint)}
 SETTINGS: ${data.difficulty}; language ${actualExamLanguage}; allowed types ${data.questionTypes.join(", ")}.
 ${examRules}
 ${visualGenerationInstructions}
+${imageRequestInstructions}
 EVERY question in this response MUST include a "visual" object, and the question must be answerable only by reading that visual. The correct answer and explanation must agree exactly with the labels and values in the visual. Do not repeat these existing questions: ${JSON.stringify(questions.map((question) => question.question).slice(0, 20))}
 Return JSON only: {"questions":[{"type":"${data.questionTypes[0]}","question":"...","options":[],"correctAnswer":"...","acceptedAnswers":[],"explanation":"...","visual":{"kind":"bar","title":"...","labels":["A","B"],"values":[10,20],"xLabel":"...","yLabel":"...","caption":"..."}}]}. For multiple choice include four options; for matching include pairs and matchingOptions.`,
           0.2,
-          { requireVisual: true },
+          { requireVisual: true, allowImages: true },
         );
       } catch (error) {
         console.error(

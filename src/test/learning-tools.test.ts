@@ -52,13 +52,13 @@ describe("custom practice and educational visuals", () => {
   it("preserves a question's chart data through saved JSON", () => {
     const question = { question: "Which sample has the largest value?", visual: { kind: "bar", title: "Samples", labels: ["A", "B"], values: [12, 30], xLabel: "Sample", yLabel: "Count", caption: "Hypothetical exercise data" } };
     const restored = JSON.parse(JSON.stringify(question)) as { visual: unknown };
-    expect(validatedVisual(restored.visual)?.values).toEqual([12, 30]);
+    expect(validatedVisual(restored.visual)).toMatchObject({ values: [12, 30] });
   });
   it("rejects charts whose labels do not match values", () => {
     expect(validatedVisual({ kind: "line", title: "Trend", labels: ["A", "B"], values: [12] })).toBeUndefined();
   });
   it("accepts a process diagram with a blank step for identification", () => {
-    expect(validatedVisual({ kind: "process", title: "Process", labels: ["Input", "?", "Output"], values: [] })?.labels[1]).toBe("?");
+    expect(validatedVisual({ kind: "process", title: "Process", labels: ["Input", "?", "Output"], values: [] })).toMatchObject({ labels: ["Input", "?", "Output"] });
   });
 });
 

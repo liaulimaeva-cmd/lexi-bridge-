@@ -1,4 +1,4 @@
-import { validatedVisual, type EducationalVisual } from "@/lib/learning-tools";
+import { generatedVisual, validatedVisual, type EducationalVisual } from "@/lib/visual-engine";
 
 export const examQuestionTypes = [
   "multiple_choice",
@@ -55,11 +55,12 @@ export function extractQuestionList(value: unknown): unknown[] | null {
 /**
  * Keeps only complete, answerable questions. A question that arrived with a
  * visual which fails validation is dropped, because its wording depends on it.
+ * A photograph is only accepted with allowImages, after the server checked it.
  */
 export function normalizeExamQuestions(
   raw: unknown[],
   allowedTypes: readonly string[],
-  options: { requireVisual?: boolean; keepVisuals?: boolean } = {},
+  options: { requireVisual?: boolean; keepVisuals?: boolean; allowImages?: boolean } = {},
 ): NormalizedExamQuestion[] {
   const seen = new Set<string>();
   const result: NormalizedExamQuestion[] = [];
@@ -81,7 +82,8 @@ export function normalizeExamQuestions(
 
     const rawVisual = source["visual"];
     const hasVisualAttempt = rawVisual !== undefined && rawVisual !== null;
-    const visual = options.keepVisuals === false ? undefined : validatedVisual(rawVisual);
+    // Photographs are accepted only after the server has licence- and relevance-checked them.
+    const visual = options.keepVisuals === false ? undefined : options.allowImages ? validatedVisual(rawVisual) : generatedVisual(rawVisual);
     if (options.requireVisual && !visual) continue;
     if (options.keepVisuals !== false && hasVisualAttempt && !visual) continue;
 
@@ -170,4 +172,9 @@ export function mergeVisualQuestions(
 
 export function visualQuestionTarget(questionCount: number): number {
   return Math.max(1, Math.min(4, Math.round(questionCount / 4)));
+}
+
+/** Swaps one question's visual and nothing else: wording, options, answer and explanation stay identical. */
+export function replaceQuestionVisual<T extends { visual?: EducationalVisual }>(questions: T[], index: number, visual: EducationalVisual): T[] {
+  return questions.map((question, position) => (position === index ? { ...question, visual } : question));
 }

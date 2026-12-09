@@ -33,6 +33,8 @@ import {
 } from "@/lib/practice.functions";
 import { CustomLearningInputs } from "./custom-learning-inputs";
 import { EducationalVisual } from "./educational-visual";
+import { QuestionVisual } from "./question-visual";
+import { replaceQuestionVisual } from "@/lib/exam-questions";
 import { examDeadline, remainingExamSeconds, examExpired, type ExampleImage, type EducationalVisual as Visual } from "@/lib/learning-tools";
 import type { Json } from "@/integrations/supabase/types";
 import { groupPresentationsByCourse } from "@/lib/academic-tools";
@@ -1544,7 +1546,11 @@ export function ExamPreparation() {
                     <h3 className="font-semibold mb-4 whitespace-pre-wrap">
                       {question.question}
                     </h3>
-                    <EducationalVisual visual={question.visual} />
+                    <QuestionVisual
+                      question={question}
+                      subject={examTopic}
+                      onVisual={(visual) => setQuestions((current) => replaceQuestionVisual(current, index, visual))}
+                    />
                     {renderQuestionInput(question, index)}
                   </div>
                 ))}
@@ -1732,7 +1738,7 @@ export function ExamPreparation() {
                                     setReviewDraftAnswers(updated);
                                   }}
                                   rows={2}
-                                  className="w-full rounded-xl border bg-white px-3 py-2 text-sm"
+                                  className="w-full rounded-xl border bg-card px-3 py-2 text-sm"
                                   placeholder="Enter your corrected answer..."
                                 />
                               </div>

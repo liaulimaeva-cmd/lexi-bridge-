@@ -46,4 +46,8 @@ use the editor.
 - Async screens use `LoadingState`, `EmptyState`, `ErrorState` and `AiProgress` from `src/components/lexi/states.tsx`; this keeps loading, empty, error and retry behaviour identical everywhere.
 - The workspace menu is data in `src/lib/navigation.ts`; every screen appears there exactly once (tested), and regrouping never changes a URL.
 - Overview reads only through `getOverview` and the pure `buildOverview` in `src/lib/overview.ts`; it shows empty states, never sample values.
-- Colours come from the tokens in `src/styles.css`; Tailwind's pink and purple scales are remapped there to the palette, so do not add raw hex colours to components.
+- Colours come from the tokens in `src/styles.css`; Tailwind's pink and purple scales and the `tint-N` course/branch tints are defined there, so do not add raw hex colours to components.
+- Visuals are data, never markup: every kind has a schema in browser-safe `src/lib/visual-engine.ts` and is drawn by `educational-visual.tsx`; AI output passes `generatedVisual` (diagrams only), stored visuals pass `validatedVisual`.
+- Photographs enter only through `src/lib/visual-images.server.ts` (free-licence search, host allow-list, Gemini relevance check on the actual image) and keep source, author and licence inside the question JSON; no match means no image.
+- Regenerating a visual returns only a visual (`regenerateQuestionVisual`) and is applied with `replaceQuestionVisual`; question text, options, answer, explanation, timer and answers are never rewritten.
+- Concept Map layout, relationship types, search and zoom maths live in pure `src/lib/concept-layout.ts` (tested for non-overlap); new map fields are optional so maps saved earlier still open.

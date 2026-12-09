@@ -32,5 +32,15 @@
 - [x] New public home page and updated positioning.
 - [x] Unified palette, shared loading/empty/error states, responsive checks at desktop, tablet and phone widths.
 - [ ] Verify with a real student session: Overview numbers against real records, Gemini retry/fallback against the live service (including that the fallback model answers for the student's key), and visual mock-exam generation. Blocked: this user-managed Supabase project cannot provide an agent student session.
-- [ ] Retry only the visual questions of an already generated mock exam (today a failed visual step keeps the text exam and shows a notice; retrying visuals means generating again).
+- [x] Retry visuals per question: each exam question has Regenerate visual / Add a visual, without regenerating the exam.
 - [ ] Move remaining screens' plain "Loading..." text and inline error paragraphs (courses, lectures, vocabulary, calendar, settings) onto the shared state components.
+
+## Burgundy identity, Concept Map and Visual Content Engine (Dec 9 2026)
+- [x] Burgundy, beige, ivory and espresso tokens applied through shared tokens; old pink/lavender and raw hex colours removed from components.
+- [x] Concept Map rebuilt: course → theme → concept branches, typed relationships, multi-lecture badges, search, zoom, drag, fit, reset, rebuild, details panel, empty/loading/error states.
+- [x] Visual Content Engine: 16 validated visual kinds drawn by the app, licensed photographs from Wikimedia Commons / Openverse with a relevance check, stored attribution.
+- [x] Regenerate one question's visual without touching the question, answers, timer or progress.
+- [x] No database changes: new fields live in the existing question and map JSON.
+- [ ] Verify with a real student session: a Concept Map built from real lectures, visual exam generation across subjects, licensed photo retrieval and its relevance check, and Regenerate visual during a timed exam. Blocked: this user-managed Supabase project cannot provide an agent student session.
+- [ ] Dedicated AI image generation was evaluated and not added: it needs a separate paid provider or key and cannot guarantee accurate academic images. Waiting on the owner's decision.
+- [ ] Regenerate visual is on Mock Exams only; Lecture Practice shows the new visual kinds but has no per-question regenerate button yet.

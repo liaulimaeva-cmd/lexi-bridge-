@@ -38,10 +38,10 @@ export const pipelineSteps: { stage: PipelineStage; label: string }[] = [
   { stage: "finishing", label: "Preparing the final exam" },
 ];
 
-/** A wrong key or an exhausted quota fails every remaining request, so the run stops at once. */
+/** A wrong key or exhausted quota on every connected key fails every remaining request, so the run stops at once. */
 export function stopsWholeRun(message: string): boolean {
   const kind = aiFailureKindFromMessage(message);
-  return kind === "invalid_key" || kind === "quota";
+  return kind === "invalid_key" || kind === "quota" || kind === "permission" || kind === "keys_exhausted";
 }
 
 type RunOptions = {

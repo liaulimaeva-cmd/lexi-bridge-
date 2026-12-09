@@ -37,7 +37,9 @@ describe("Gemini failure classification", () => {
     expect(classifyGeminiFailure(429, '{"error":{"status":"RESOURCE_EXHAUSTED"}}')).toBe("rate_limited");
     expect(classifyGeminiFailure(429, "Quota exceeded for metric: generate_content_free_tier_requests, limit per day")).toBe("quota");
     expect(classifyGeminiFailure(400, '{"error":{"details":[{"reason":"API_KEY_INVALID"}]}}')).toBe("invalid_key");
-    expect(classifyGeminiFailure(403)).toBe("invalid_key");
+    expect(classifyGeminiFailure(401)).toBe("invalid_key");
+    expect(classifyGeminiFailure(403, "Generative Language API has not been used in project 123456789 before or it is disabled")).toBe("permission");
+    expect(classifyGeminiFailure(403, "API key expired. Please renew the API key.")).toBe("invalid_key");
     expect(classifyGeminiFailure(400, "Request payload size exceeds the limit")).toBe("invalid_input");
     expect(classifyGeminiFailure(404)).toBe("model_unavailable");
     expect(classifyGeminiFailure(504)).toBe("timeout");
@@ -53,7 +55,7 @@ describe("Gemini failure classification", () => {
   });
 
   it("gives each failure its own message", () => {
-    const kinds = ["overloaded", "rate_limited", "quota", "invalid_key", "network", "timeout", "invalid_input"] as const;
+    const kinds = ["overloaded", "rate_limited", "quota", "invalid_key", "permission", "keys_exhausted", "network", "timeout", "invalid_input"] as const;
     const texts = kinds.map(aiFailureMessage);
     expect(new Set(texts).size).toBe(kinds.length);
     for (const kind of kinds) expect(aiFailureKindFromMessage(aiFailureMessage(kind))).toBe(kind);

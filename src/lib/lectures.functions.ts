@@ -1,12 +1,12 @@
 
-import { geminiFetch } from "@/lib/gemini-client.server";
+import { geminiFetchWithKeys, type GeminiKeyPool } from "@/lib/gemini-client.server";
+import { loadGeminiKeys } from "@/lib/gemini-keys.server";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAuthClientMiddleware } from "@/lib/auth.functions";
 import { OfficeParser } from "officeparser";
 import { toMarkdown } from "@mdgate/ppt";
 import { Json } from "@/integrations/supabase/types";
-import { decryptApiKey } from "@/lib/api-key-crypto";
 // ==========================================
 // COURSES
 // ==========================================
@@ -1116,27 +1116,11 @@ export const uploadPresentation = createServerFn({
         }
 
         if (!extractedText) {
-          const { data: keyRecord, error: keyError } =
-            await context.supabase
-              .from("user_api_keys")
-              .select("encrypted_api_key")
-              .eq("user_id", context.userId)
-              .eq("provider", "gemini")
-              .maybeSingle();
-
-          if (keyError || !keyRecord?.encrypted_api_key) {
-            throw new Error(
-              "Gemini API key not found. Please connect Gemini in Settings to recognize scanned PDFs.",
-            );
-          }
-
-          const apiKey = decryptApiKey(
-            keyRecord.encrypted_api_key,
-          );
+          const geminiKeys = await loadGeminiKeys(context.supabase, context.userId, "Gemini API key not found. Please connect Gemini in Settings to recognize scanned PDFs.");
 
           extractedText = await extractPdfTextWithGemini(
             bytes,
-            apiKey,
+            geminiKeys,
           );
         }
       } else {
@@ -1220,17 +1204,16 @@ const MAX_PRESENTATION_TEXT_LENGTH = 120_000;
 
 async function extractPdfTextWithGemini(
   bytes: Uint8Array,
-  apiKey: string,
+  geminiKeys: GeminiKeyPool,
 ): Promise<string> {
   const base64 = Buffer.from(bytes).toString("base64");
 
-  const response = await geminiFetch(
+  const response = await geminiFetchWithKeys(geminiKeys, 
     "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
     {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "x-goog-api-key": apiKey,
       },
       body: JSON.stringify({
         contents: [
@@ -1457,22 +1440,8 @@ if (data.extension === "ppt") {
   }
 
   if (!extractedText) {
-    const { data: keyRecord, error: keyError } =
-      await context.supabase
-        .from("user_api_keys")
-        .select("encrypted_api_key")
-        .eq("user_id", context.userId)
-        .eq("provider", "gemini")
-        .maybeSingle();
-
-    if (keyError || !keyRecord?.encrypted_api_key) {
-      throw new Error(
-        "Gemini API key not found. Please connect Gemini in Settings to recognize scanned PDFs.",
-      );
-    }
-
-    const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
-    extractedText = await extractPdfTextWithGemini(bytes, apiKey);
+    const geminiKeys = await loadGeminiKeys(context.supabase, context.userId, "Gemini API key not found. Please connect Gemini in Settings to recognize scanned PDFs.");
+    extractedText = await extractPdfTextWithGemini(bytes, geminiKeys);
   }
 } else {
   const ast = await OfficeParser.parseOffice(bytes, {

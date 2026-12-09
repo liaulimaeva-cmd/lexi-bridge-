@@ -6,6 +6,8 @@ export type AiFailureKind =
   | "rate_limited"
   | "quota"
   | "invalid_key"
+  | "permission"
+  | "keys_exhausted"
   | "network"
   | "timeout"
   | "invalid_input"
@@ -23,9 +25,11 @@ export const MAX_RETRY_WAIT_MS = 15_000;
 /** Classify an HTTP failure from Gemini by status code and error body. */
 export function classifyGeminiFailure(status: number, bodyText = ""): AiFailureKind {
   const body = bodyText.toLowerCase();
-  if (status === 401 || status === 403 || body.includes("api_key_invalid") || body.includes("api key not valid")) {
+  if (status === 401 || /api_key_invalid|api key not valid|api key expired|reported as leaked/.test(body)) {
     return "invalid_key";
   }
+  // The key itself is accepted, but its Google project may not use the Gemini API (not enabled, restricted, suspended).
+  if (status === 403) return "permission";
   if (status === 429) {
     // Daily/monthly quota cannot be fixed by waiting a few seconds; per-minute limits can.
     const daily = /per\s?day|perday|daily|billing|plan and billing|free_tier_requests/.test(body);
@@ -86,6 +90,10 @@ const messages: Record<AiFailureKind, string> = {
     "Your Gemini API quota is used up for now. It resets automatically (usually daily); you can also check your usage in Google AI Studio or connect another key in Settings.",
   invalid_key:
     "Your Gemini API key was rejected. Please reconnect a valid key in Settings, then try again.",
+  permission:
+    "Google refused this Gemini key because its project is not allowed to use the Gemini API (it may be disabled or restricted). Check the key's project in Google AI Studio, or use another key in Settings.",
+  keys_exhausted:
+    "All your connected Gemini keys have reached their limits for now. Your work is safe — try again later, or add a key from a different Google project in Settings.",
   network:
     "Lexi Bridge could not reach Gemini because of a connection problem. Check your internet connection and try again.",
   timeout:
@@ -105,7 +113,7 @@ export function aiFailureMessage(kind: AiFailureKind): string {
 export function aiFailureKindFromMessage(message: string): AiFailureKind | null {
   const found = (Object.keys(messages) as AiFailureKind[]).find((kind) => messages[kind] === message);
   if (found) return found;
-  if (/api key not found|connect gemini in settings/i.test(message)) return "invalid_key";
+  if (/api key not found|connect gemini in settings|gemini keys are switched off/i.test(message)) return "invalid_key";
   return null;
 }
 

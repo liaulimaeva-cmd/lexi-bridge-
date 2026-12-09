@@ -1242,3 +1242,31 @@ h1 { font-family: var(--font-display); font-size: 34px; font-weight: 600; letter
 .exam-build-problems li, .exam-source-notices li { display: flex; gap: 8px; align-items: flex-start; }
 .exam-build-problems svg, .exam-source-notices svg { color: var(--warning, var(--destructive)); margin-top: 3px; }
 .exam-source-refs { font-size: 0.8125rem; color: var(--muted-foreground); margin-top: 6px; overflow-wrap: anywhere; }
+
+/* Gemini API keys (Settings) */
+.gemini-quota-note { margin-top: 12px; padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--secondary); font-size: 0.8125rem; line-height: 1.6; }
+.gemini-switch { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; cursor: pointer; font-size: 0.875rem; }
+.gemini-switch input { margin-top: 3px; }
+.gemini-key-list { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; }
+.gemini-key-card { border: 1px solid var(--border); border-radius: 10px; background: var(--card); padding: 14px 16px; }
+.gemini-key-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.gemini-mask { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.04em; margin-top: 2px; }
+.gemini-primary { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; background: var(--secondary); color: var(--primary); vertical-align: middle; }
+.gemini-status { padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; border: 1px solid var(--border); background: var(--secondary); color: var(--foreground); }
+.gemini-status.active { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.gemini-status.available { background: var(--success-soft); border-color: transparent; color: var(--success); }
+.gemini-status.quota_exhausted, .gemini-status.rate_limited { background: var(--warning-soft); border-color: transparent; color: var(--warning); }
+.gemini-status.invalid, .gemini-status.permission { background: color-mix(in oklab, var(--destructive) 10%, var(--card)); border-color: transparent; color: var(--destructive); }
+.gemini-status.disabled { color: var(--muted-foreground); }
+.gemini-key-facts { margin: 12px 0 0; display: grid; gap: 6px; font-size: 0.8125rem; line-height: 1.5; }
+.gemini-key-facts > div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 10px; }
+.gemini-key-facts dt { color: var(--muted-foreground); }
+.gemini-key-facts dd { margin: 0; overflow-wrap: anywhere; }
+.gemini-key-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.gemini-key-edit { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.gemini-add { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.gemini-add-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+@media (max-width: 560px) {
+  .gemini-add-grid { grid-template-columns: minmax(0, 1fr); }
+  .gemini-key-facts > div { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

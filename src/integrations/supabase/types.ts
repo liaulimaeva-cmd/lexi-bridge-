@@ -373,6 +373,89 @@ export type Database = {
           },
         ]
       }
+      gemini_api_keys: {
+        Row: {
+          created_at: string
+          detected_project: string
+          enabled: boolean
+          encrypted_api_key: string
+          id: string
+          is_primary: boolean
+          key_hint: string
+          label: string
+          last_error: string
+          last_error_at: string | null
+          last_success_at: string | null
+          position: number
+          project_label: string
+          status: string
+          unavailable_until: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detected_project?: string
+          enabled?: boolean
+          encrypted_api_key: string
+          id?: string
+          is_primary?: boolean
+          key_hint?: string
+          label: string
+          last_error?: string
+          last_error_at?: string | null
+          last_success_at?: string | null
+          position?: number
+          project_label?: string
+          status?: string
+          unavailable_until?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          detected_project?: string
+          enabled?: boolean
+          encrypted_api_key?: string
+          id?: string
+          is_primary?: boolean
+          key_hint?: string
+          label?: string
+          last_error?: string
+          last_error_at?: string | null
+          last_success_at?: string | null
+          position?: number
+          project_label?: string
+          status?: string
+          unavailable_until?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      gemini_key_settings: {
+        Row: {
+          auto_failover: boolean
+          created_at: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auto_failover?: boolean
+          created_at?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          auto_failover?: boolean
+          created_at?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       lecture_practice_sessions: {
         Row: {
           answers: NonNullable<Json>

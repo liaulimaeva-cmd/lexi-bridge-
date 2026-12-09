@@ -55,3 +55,11 @@
 - [ ] Verify with a real student session and Gemini key: a 10–20 presentation exam end to end, analysis quality, and reuse on the second run. Blocked: this user-managed Supabase project cannot provide an agent student session.
 - [ ] Lecture Practice still uses its own 80,000-character limit; it was left unchanged on purpose and can be moved to the same processing if wanted.
 - [ ] Slide numbers are only available when the uploaded file's text carries them; otherwise questions cite a section number.
+
+## Multiple Gemini keys with automatic failover (Dec 9 2026)
+- [x] New private tables for keys and the failover choice; existing saved keys copied in unchanged as "Primary".
+- [x] Every Gemini feature uses the key pool: primary first, automatic switch on quota, rate limit, rejected key or project problem; never on bad requests, overload or safety refusals.
+- [x] Same-project keys share one limit: grouped by the student's project name or the project number Google reports, and skipped together.
+- [x] Settings "Gemini API Keys": add, name, masked key, project, status, last use, last error, test, primary, turn off, replace, remove, failover switch, quota explanation.
+- [x] Tests for one key, two projects, same project, exhausted, rate limited, invalid, all exhausted, recovery, exam and multi-part failover, existing single-key accounts.
+- [ ] Verify with real Gemini keys from two Google projects: a live quota or rate-limit switch, and the Settings actions against the real backend. Blocked: this user-managed Supabase project cannot provide an agent student session, and no test keys are available.

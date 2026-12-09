@@ -1,5 +1,6 @@
 
-import { geminiFetch } from "@/lib/gemini-client.server";
+import { geminiFetchWithKeys } from "@/lib/gemini-client.server";
+import { loadGeminiKeys, readKeyRows } from "@/lib/gemini-keys.server";
 import { customLearningSchema, generatedVisual, visualGenerationInstructions, lectureNotesSchema, type EducationalVisual, type ExampleImage } from "@/lib/learning-tools";
 import { imageRequestInstructions } from "@/lib/visual-engine";
 import { extractQuestionList, mergeVisualQuestions, normalizeExamQuestions, visualQuestionTarget } from "@/lib/exam-questions";
@@ -9,10 +10,6 @@ import { completeSources, loadExamSources, loadSavedAnalyses } from "@/lib/exam-
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAuthClientMiddleware } from "@/lib/auth.functions";
-import {
-  encryptApiKey,
-  decryptApiKey,
-} from "@/lib/api-key-crypto";
 
 type AcademicTerm = {
   term: string;
@@ -21,84 +18,13 @@ type AcademicTerm = {
   context: string;
 };
 
-export const validateGeminiKey = createServerFn({ method: "POST" })
-  .middleware([supabaseAuthClientMiddleware, requireSupabaseAuth])
-  .inputValidator((data: { apiKey: string }) => {
-    if (
-      typeof data.apiKey !== "string" ||
-      !data.apiKey.trim() ||
-      data.apiKey.length > 512
-    ) {
-      throw new Error("Please provide a valid Gemini API key.");
-    }
-
-    return { apiKey: data.apiKey.trim() };
-  })
-  .handler(async ({ data, context }) => {
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1",
-      {
-        method: "GET",
-        headers: {
-          "x-goog-api-key": data.apiKey,
-        },
-      },
-    );
-
-    if (!response.ok) {
-      return {
-        success: false,
-        message: "Gemini API key is invalid or could not be verified.",
-      };
-    }
-
-    const encryptedApiKey = encryptApiKey(data.apiKey);
-
-    const { error } = await context.supabase
-      .from("user_api_keys")
-      .upsert(
-        {
-          user_id: context.userId,
-          provider: "gemini",
-          encrypted_api_key: encryptedApiKey,
-          updated_at: new Date().toISOString(),
-        },
-        {
-          onConflict: "user_id,provider",
-        },
-      );
-
-    if (error) {
-      console.error("Failed to save Gemini API key:", error.message);
-
-      return {
-        success: false,
-        message: "The key was verified, but could not be saved. Please try again.",
-      };
-    }
-
-    return {
-      success: true,
-      message: "Gemini API key verified and saved successfully.",
-    };
-  });
-
 export const getGeminiConnectionStatus = createServerFn({
   method: "GET",
 })
   .middleware([supabaseAuthClientMiddleware, requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
-      .from("user_api_keys")
-      .select("id")
-      .eq("user_id", context.userId)
-      .eq("provider", "gemini")
-      .maybeSingle();
-
-    if (error) {
-      console.error("Failed to check Gemini connection:", error.message);
-      throw new Error("Could not check Gemini connection status.");
-    }
+    // Also brings in a key saved before multiple keys existed.
+    const data = (await readKeyRows(context.supabase, context.userId)).length > 0;
 
     return {
       connected: Boolean(data),
@@ -170,29 +96,14 @@ export const analyzeLectureTerms = createServerFn({
     : lectureLanguage.includes("korean")
       ? `Korean TOPIK level: ${koreanLevel ?? "Not set"}`
       : "No matching proficiency scale is configured";
-    const { data: keyRecord, error: keyError } =
-      await context.supabase
-        .from("user_api_keys")
-        .select("encrypted_api_key")
-        .eq("user_id", context.userId)
-        .eq("provider", "gemini")
-        .maybeSingle();
+    const geminiKeys = await loadGeminiKeys(context.supabase, context.userId);
 
-    if (keyError || !keyRecord?.encrypted_api_key) {
-      throw new Error(
-        "Gemini API key not found. Please connect Gemini in Settings.",
-      );
-    }
-
-    const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
-
-    const response = await geminiFetch(
+    const response = await geminiFetchWithKeys(geminiKeys, 
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
           contents: [
@@ -375,29 +286,14 @@ export const generateLectureNotes = createServerFn({
 
     if (!lecture.transcript?.trim()) throw new Error("This lecture has no saved transcript. Save the lecture before generating notes.");
     const transcript = lecture.transcript.trim();
-    const { data: keyRecord, error: keyError } =
-      await context.supabase
-        .from("user_api_keys")
-        .select("encrypted_api_key")
-        .eq("user_id", context.userId)
-        .eq("provider", "gemini")
-        .maybeSingle();
+    const geminiKeys = await loadGeminiKeys(context.supabase, context.userId);
 
-    if (keyError || !keyRecord?.encrypted_api_key) {
-      throw new Error(
-        "Gemini API key not found. Please connect Gemini in Settings.",
-      );
-    }
-
-    const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
-
-    const response = await geminiFetch(
+    const response = await geminiFetchWithKeys(geminiKeys, 
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
           contents: [
@@ -643,29 +539,14 @@ export const generatePresentationNotes = createServerFn({
       );
     }
 
-    const { data: keyRecord, error: keyError } =
-      await context.supabase
-        .from("user_api_keys")
-        .select("encrypted_api_key")
-        .eq("user_id", context.userId)
-        .eq("provider", "gemini")
-        .maybeSingle();
+    const geminiKeys = await loadGeminiKeys(context.supabase, context.userId);
 
-    if (keyError || !keyRecord?.encrypted_api_key) {
-      throw new Error(
-        "Gemini API key not found. Please connect Gemini in Settings.",
-      );
-    }
-
-    const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
-
-    const response = await geminiFetch(
+    const response = await geminiFetchWithKeys(geminiKeys, 
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
           contents: [
@@ -941,29 +822,14 @@ export const analyzeSelectedAcademicTerm = createServerFn({
       throw new Error("Lecture not found or access denied.");
     }
 
-    const { data: keyRecord, error: keyError } =
-      await context.supabase
-        .from("user_api_keys")
-        .select("encrypted_api_key")
-        .eq("user_id", context.userId)
-        .eq("provider", "gemini")
-        .maybeSingle();
+    const geminiKeys = await loadGeminiKeys(context.supabase, context.userId);
 
-    if (keyError || !keyRecord?.encrypted_api_key) {
-      throw new Error(
-        "Gemini API key not found. Please connect Gemini in Settings.",
-      );
-    }
-
-    const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
-
-    const response = await geminiFetch(
+    const response = await geminiFetchWithKeys(geminiKeys, 
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
           contents: [
@@ -1329,21 +1195,7 @@ const questionLanguage =
   data.practiceLanguage === "source"
     ? "the same language as the source material"
     : data.practiceLanguage;
-    const { data: keyRecord, error: keyError } =
-      await context.supabase
-        .from("user_api_keys")
-        .select("encrypted_api_key")
-        .eq("user_id", context.userId)
-        .eq("provider", "gemini")
-        .maybeSingle();
-
-    if (keyError || !keyRecord?.encrypted_api_key) {
-      throw new Error(
-        "Gemini API key not found. Please connect Gemini in Settings.",
-      );
-    }
-
-    const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
+    const geminiKeys = await loadGeminiKeys(context.supabase, context.userId);
 
     const practiceInstructions: Record<LecturePracticeType, string> = {
       multiple_choice:
@@ -1358,13 +1210,12 @@ const questionLanguage =
         "Create realistic university-level scenarios where the student must apply concepts from the lectures to solve a problem or make a decision. Provide a model answer as correctAnswer. The options array must be empty.",
     };
 
-    const response = await geminiFetch(
+    const response = await geminiFetchWithKeys(geminiKeys, 
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
           contents: [
@@ -1580,21 +1431,7 @@ export const extractCalendarEventsFromLecture = createServerFn({
     }
 
     // 2. Get the student's Gemini API key.
-    const { data: keyRecord, error: keyError } =
-      await context.supabase
-        .from("user_api_keys")
-        .select("encrypted_api_key")
-        .eq("user_id", context.userId)
-        .eq("provider", "gemini")
-        .maybeSingle();
-
-    if (keyError || !keyRecord?.encrypted_api_key) {
-      throw new Error(
-        "Gemini API key not found. Please connect Gemini in Settings.",
-      );
-    }
-
-    const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
+    const geminiKeys = await loadGeminiKeys(context.supabase, context.userId);
 
     // 3. Use the lecture creation date as the reference date.
     const lectureDate = new Intl.DateTimeFormat("en-CA", {
@@ -1605,13 +1442,12 @@ export const extractCalendarEventsFromLecture = createServerFn({
     }).format(new Date(lecture.created_at));
 
     // 4. Ask Gemini to extract academic events.
-    const response = await geminiFetch(
+    const response = await geminiFetchWithKeys(geminiKeys, 
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
           contents: [
@@ -2196,33 +2032,18 @@ export const generateMockExam = createServerFn({
 
     // 5. Get the student's Gemini API key.
         // 5. Get the student's Gemini API key.
-    const { data: keyRecord, error: keyError } =
-      await context.supabase
-        .from("user_api_keys")
-        .select("encrypted_api_key")
-        .eq("user_id", context.userId)
-        .eq("provider", "gemini")
-        .maybeSingle();
-
-    if (keyError || !keyRecord?.encrypted_api_key) {
-      throw new Error(
-        "Gemini API key not found. Please connect Gemini in Settings.",
-      );
-    }
-
-    const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
+    const geminiKeys = await loadGeminiKeys(context.supabase, context.userId);
 
     const geminiUrl =
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent";
 
     
 async function askGemini(prompt: string, temperature = 0.2) {
-  // Retries, backoff, the fallback model and classified errors live in geminiFetch.
-  const response = await geminiFetch(geminiUrl, {
+  // Retries, backoff, the fallback model and classified errors and key switching live in geminiFetchWithKeys.
+  const response = await geminiFetchWithKeys(geminiKeys, geminiUrl, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "x-goog-api-key": apiKey,
     },
     body: JSON.stringify({
       contents: [{ parts: [{ text: prompt }, ...data.exampleImages.map((image) => ({ inline_data: { mime_type: image.mimeType, data: image.data } }))] }],

@@ -56,14 +56,14 @@ export function ErrorState({
       <AlertCircle size={18} className="shrink-0" />
       <div className="min-w-0 flex-1">
         <p>{message}</p>
-        {(onRetry || kind === "invalid_key" || kind === "quota") && (
+        {(onRetry || kind === "invalid_key" || kind === "quota" || kind === "permission" || kind === "keys_exhausted") && (
           <div className="state-actions">
             {onRetry && (
               <Button type="button" size="sm" variant="outline" onClick={onRetry} disabled={retrying}>
                 <RefreshCw /> {retrying ? "Trying again…" : "Try again"}
               </Button>
             )}
-            {(kind === "invalid_key" || kind === "quota") && (
+            {(kind === "invalid_key" || kind === "quota" || kind === "permission" || kind === "keys_exhausted") && (
               <Button asChild size="sm" variant="ghost">
                 <Link to="/settings"><Settings /> Open Settings</Link>
               </Button>

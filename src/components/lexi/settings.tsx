@@ -1,13 +1,10 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   validateDeepgramKey,
   getDeepgramConnectionStatus,
 } from "@/lib/deepgram.functions";
-import {
-  validateGeminiKey,
-  getGeminiConnectionStatus,
-} from "@/lib/gemini.functions";
+import { GeminiKeysPanel } from "./gemini-keys-panel";
 import { Link } from "@tanstack/react-router";
 import {
   Save,
@@ -486,12 +483,6 @@ export function Settings() {
   const [isLoadingDeepgramStatus, setIsLoadingDeepgramStatus] =
     useState(true);
 
-  const [geminiKey, setGeminiKey] = useState("");
-  const [isCheckingGemini, setIsCheckingGemini] = useState(false);
-  const [geminiStatus, setGeminiStatus] = useState<
-    "idle" | "connected" | "error"
-  >("idle");
-  const [geminiMessage, setGeminiMessage] = useState("");
   const [isGeminiConnected, setIsGeminiConnected] = useState(false);
   const [isLoadingGeminiStatus, setIsLoadingGeminiStatus] =
     useState(true);
@@ -521,30 +512,6 @@ export function Settings() {
     };
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    getGeminiConnectionStatus()
-      .then((result) => {
-        if (!cancelled) {
-          setIsGeminiConnected(result.connected);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setIsGeminiConnected(false);
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setIsLoadingGeminiStatus(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   async function handleDeepgramCheck() {
     if (!deepgramKey.trim()) {
@@ -579,38 +546,10 @@ export function Settings() {
     }
   }
 
-  async function handleGeminiCheck() {
-    if (!geminiKey.trim()) {
-      setGeminiStatus("error");
-      setGeminiMessage("Please enter your Gemini API key.");
-      return;
-    }
-
-    setIsCheckingGemini(true);
-    setGeminiMessage("");
-
-    try {
-      const result = await validateGeminiKey({
-        data: { apiKey: geminiKey },
-      });
-
-      setGeminiStatus(result.success ? "connected" : "error");
-      setIsGeminiConnected(result.success);
-
-      if (result.success) {
-        setGeminiKey("");
-      }
-
-      setGeminiMessage(result.message);
-    } catch {
-      setGeminiStatus("error");
-      setGeminiMessage(
-        "We could not verify your Gemini API key. Please try again.",
-      );
-    } finally {
-      setIsCheckingGemini(false);
-    }
-  }
+  const handleGeminiConnected = useCallback((connected: boolean) => {
+    setIsGeminiConnected(connected);
+    setIsLoadingGeminiStatus(false);
+  }, []);
 
   return (
     <Shell title="Settings">
@@ -703,59 +642,10 @@ export function Settings() {
               </p>
             )}
 
-            <div className="field mt-7">
-              <label htmlFor="gemini-key">
-                Gemini API Key
-              </label>
-              <input
-                id="gemini-key"
-                type="password"
-                autoComplete="off"
-                placeholder="Paste your Gemini API key"
-                value={geminiKey}
-                onChange={(e) => {
-                  setGeminiKey(e.target.value);
-                  setGeminiStatus("idle");
-                  setGeminiMessage("");
-                }}
-              />
-              <p className="small mt-2">
-                Use your own Gemini API key to generate lecture
-                notes and understand academic terminology.
-              </p>
-            </div>
-
-            <GeminiInstructions />
-
-            <Button
-              type="button"
-              className="mt-3"
-              onClick={() => void handleGeminiCheck()}
-              disabled={
-                isCheckingGemini || !geminiKey.trim()
-              }
-            >
-              {isCheckingGemini
-                ? "Checking…"
-                : "Connect Gemini"}
-            </Button>
-
-            {geminiMessage && (
-              <p
-                className={`empty-note mt-3 ${
-                  geminiStatus === "error"
-                    ? "auth-error"
-                    : ""
-                }`}
-                role={
-                  geminiStatus === "error"
-                    ? "alert"
-                    : "status"
-                }
-              >
-                {geminiMessage}
-              </p>
-            )}
+            <GeminiKeysPanel
+              instructions={<GeminiInstructions />}
+              onConnectedChange={handleGeminiConnected}
+            />
 
             <div className="border-t mt-7 pt-5">
               {[

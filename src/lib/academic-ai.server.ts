@@ -1,8 +1,8 @@
-import { geminiFetch } from "@/lib/gemini-client.server";
+import { geminiFetchWithKeys } from "@/lib/gemini-client.server";
+import { loadGeminiKeys } from "@/lib/gemini-keys.server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
-import { decryptApiKey } from "@/lib/api-key-crypto";
 
 export type GeminiInlineFile = { mimeType: string; data: string };
 
@@ -41,22 +41,13 @@ export async function askAcademicGemini<T>({
   files = [],
   temperature = 0.2,
 }: GeminiRequest & { schema: z.ZodType<T> }): Promise<T> {
-  const { data: keyRecord, error: keyError } = await supabase
-    .from("user_api_keys")
-    .select("encrypted_api_key")
-    .eq("user_id", userId)
-    .eq("provider", "gemini")
-    .maybeSingle();
-  if (keyError || !keyRecord?.encrypted_api_key) {
-    throw new Error("Gemini API key not found. Please connect Gemini in Settings.");
-  }
-  const apiKey = decryptApiKey(keyRecord.encrypted_api_key);
+  const geminiKeys = await loadGeminiKeys(supabase, userId);
   const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent";
 
   async function request(text: string): Promise<unknown> {
-    const response = await geminiFetch(url, {
+    const response = await geminiFetchWithKeys(geminiKeys, url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         contents: [{ parts: [{ text }, ...files.map((file) => ({ inline_data: { mime_type: file.mimeType, data: file.data } }))] }],
         generationConfig: { responseMimeType: "application/json", temperature },

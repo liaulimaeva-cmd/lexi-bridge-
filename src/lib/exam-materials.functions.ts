@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAuthClientMiddleware } from "@/lib/auth.functions";
 import { DIRECT_MATERIAL_TOKENS } from "@/lib/exam-materials";
+import { GeminiRequestError } from "@/lib/gemini-client.server";
 import { ensureBatchAnalysis, loadExamSources, loadSavedAnalyses } from "@/lib/exam-materials.server";
 
 /** A safety bound against abuse, far above a real course; capacity is decided by tokens, not by this number. */
@@ -40,7 +41,7 @@ export const prepareExamMaterials = createServerFn({ method: "POST" })
     };
   });
 
-/** Analyses one part of one material with the student's Gemini key and saves it for reuse. */
+/** Analyses one part of one material with the student's Gemini key and saves it for reuse; a short limit is reported as "limited" so the run can pause. */
 export const analyzeExamMaterialBatch = createServerFn({ method: "POST" })
   .middleware([supabaseAuthClientMiddleware, requireSupabaseAuth])
   .inputValidator((data) =>
@@ -53,6 +54,14 @@ export const analyzeExamMaterialBatch = createServerFn({ method: "POST" })
       data.kind === "lecture" ? { lectureIds: [data.id], presentationIds: [] } : { lectureIds: [], presentationIds: [data.id] },
     );
     if (!source) throw new Error("This material could not be found.");
-    const status = await ensureBatchAnalysis(context.supabase, context.userId, source, data.batchIndex);
-    return { status };
+    try {
+      const status: "reused" | "analysed" | "limited" = await ensureBatchAnalysis(context.supabase, context.userId, source, data.batchIndex);
+      return { status, waitMs: null as number | null };
+    } catch (error) {
+      // A short limit or a busy service is not a failure of this part: the screen pauses and asks for it again.
+      if (error instanceof GeminiRequestError && (error.kind === "rate_limited" || error.kind === "overloaded")) {
+        return { status: "limited" as const, reason: error.kind, waitMs: error.kind === "rate_limited" ? error.retryAfterMs : null };
+      }
+      throw error;
+    }
   });

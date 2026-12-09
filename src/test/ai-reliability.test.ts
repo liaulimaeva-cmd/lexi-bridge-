@@ -6,6 +6,7 @@ import {
   aiFailureMessage,
   aiProgressHint,
   classifyGeminiFailure,
+  readGeminiLimit,
   isTemporaryFailure,
   parseRetryAfterMs,
   retryDelayMs,
@@ -144,5 +145,69 @@ describe("geminiFetch", () => {
     quiet();
     const { promise } = run([new TypeError("fetch failed"), new TypeError("fetch failed"), new TypeError("fetch failed"), new TypeError("fetch failed")]);
     await expect(promise).rejects.toThrow(aiFailureMessage("network"));
+  });
+});
+
+/** The shape of Google's 429 answer: the same general sentence for every limit, with the real limit named in quotaId. */
+function limitBody(quotaId: string, metric = "generate_content_free_tier_requests", value = "15", delay = "32s") {
+  return JSON.stringify({
+    error: {
+      code: 429,
+      message: `You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.\n* Quota exceeded for metric: generativelanguage.googleapis.com/${metric}, limit: ${value}\nPlease retry in ${delay}.`,
+      status: "RESOURCE_EXHAUSTED",
+      details: [
+        { "@type": "type.googleapis.com/google.rpc.QuotaFailure", violations: [{ quotaMetric: `generativelanguage.googleapis.com/${metric}`, quotaId, quotaValue: value }] },
+        { "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: delay },
+      ],
+    },
+  });
+}
+
+describe("reading which Gemini limit was reached", () => {
+  const perMinute = limitBody("GenerateRequestsPerMinutePerProjectPerModel-FreeTier");
+  const perDay = limitBody("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "generate_content_free_tier_requests", "20");
+  const tokens = limitBody("GenerateContentInputTokensPerModelPerMinute-FreeTier", "generate_content_free_tier_input_token_count", "250000");
+  const notOffered = limitBody("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "generate_content_free_tier_requests", "0");
+
+  it("does not mistake a per-minute limit for a used-up daily quota because of Google's billing wording", () => {
+    expect(readGeminiLimit(perMinute)).toEqual({ scope: "minute", unit: "requests" });
+    expect(classifyGeminiFailure(429, perMinute)).toBe("rate_limited");
+    expect(isTemporaryFailure(classifyGeminiFailure(429, perMinute))).toBe(true);
+  });
+
+  it("recognises a daily limit, a per-minute token limit and a model with no allowance", () => {
+    expect(readGeminiLimit(perDay)).toEqual({ scope: "day", unit: "requests" });
+    expect(classifyGeminiFailure(429, perDay)).toBe("quota");
+    expect(readGeminiLimit(tokens)).toEqual({ scope: "minute", unit: "tokens" });
+    expect(classifyGeminiFailure(429, tokens)).toBe("rate_limited");
+    expect(readGeminiLimit(notOffered).scope).toBe("none");
+    expect(classifyGeminiFailure(429, notOffered)).toBe("quota");
+  });
+
+  it("treats a limit of unknown length as short, never as gone for the day", () => {
+    const vague = '{"error":{"code":429,"message":"You exceeded your current quota, please check your plan and billing details.","status":"RESOURCE_EXHAUSTED"}}';
+    expect(readGeminiLimit(vague).scope).toBe("unknown");
+    expect(classifyGeminiFailure(429, vague)).toBe("rate_limited");
+  });
+
+  it("waits the time Gemini asks for a per-minute limit and then succeeds on the same model", async () => {
+    quiet();
+    const { promise, calls, sleeps } = run([fail(429, limitBody("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "generate_content_free_tier_requests", "15", "6s")), ok()]);
+    expect((await promise).ok).toBe(true);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).not.toContain(FALLBACK_GEMINI_MODEL);
+    expect(sleeps).toEqual([6250]);
+  });
+
+  it("uses the second model when the first is out for the day, and passes on a short limit of the second with its wait time", async () => {
+    quiet();
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const works = run([fail(429, perDay), ok()]);
+    expect((await works.promise).ok).toBe(true);
+    expect(works.calls[1]).toContain(FALLBACK_GEMINI_MODEL);
+
+    const busy = run([fail(429, perDay), fail(429, perMinute)]);
+    await expect(busy.promise).rejects.toMatchObject({ kind: "rate_limited", retryAfterMs: 32_000 });
+    expect(busy.calls).toHaveLength(2);
   });
 });

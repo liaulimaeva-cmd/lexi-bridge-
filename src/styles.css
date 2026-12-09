@@ -1238,6 +1238,8 @@ h1 { font-family: var(--font-display); font-size: 34px; font-weight: 600; letter
 .exam-build-step.active .exam-build-mark { border-color: var(--primary); color: var(--primary); }
 .exam-build-bar { height: 5px; margin-top: 12px; border-radius: 3px; background: var(--card); overflow: hidden; }
 .exam-build-bar span { display: block; height: 100%; border-radius: 3px; background: var(--primary); transition: width 0.3s ease; }
+.exam-build-wait { display: flex; gap: 8px; align-items: flex-start; margin-top: 12px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); font-size: 0.8125rem; line-height: 1.5; }
+.exam-build-wait svg { color: var(--primary); margin-top: 3px; }
 .exam-build-problems, .exam-source-notices { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 0.8125rem; line-height: 1.5; }
 .exam-build-problems li, .exam-source-notices li { display: flex; gap: 8px; align-items: flex-start; }
 .exam-build-problems svg, .exam-source-notices svg { color: var(--warning, var(--destructive)); margin-top: 3px; }

@@ -8,6 +8,7 @@ export type AiFailureKind =
   | "invalid_key"
   | "permission"
   | "keys_exhausted"
+  | "still_limited"
   | "network"
   | "timeout"
   | "invalid_input"
@@ -22,6 +23,29 @@ export const MAX_PRIMARY_ATTEMPTS = 3;
 /** Longest pause the server will wait before a retry; longer waits fail fast with a clear message. */
 export const MAX_RETRY_WAIT_MS = 15_000;
 
+export type GeminiLimit = {
+  /** How long the limit lasts: a minute, a day, or "none" when Google gives this project no allowance for the model at all. */
+  scope: "minute" | "day" | "none" | "unknown";
+  unit: "requests" | "tokens" | "unknown";
+};
+
+/**
+ * Read which limit a Gemini 429 answer is about. Google's general wording ("check your plan and
+ * billing details", "free_tier_requests") is the same for every limit, so only the limit's own
+ * identifier (quotaId), its value and explicit "per day"/"per minute" wording are trusted.
+ */
+export function readGeminiLimit(bodyText: string): GeminiLimit {
+  const ids = [...bodyText.matchAll(/"quotaId"\s*:\s*"([^"]+)"/g)].map((match) => match[1] ?? "");
+  const text = bodyText.toLowerCase();
+  const tokens = ids.some((id) => /token/i.test(id)) || /token_count|tokens? per minute|input tokens/.test(text);
+  const unit: GeminiLimit["unit"] = tokens ? "tokens" : ids.length > 0 || /requests/.test(text) ? "requests" : "unknown";
+  // An allowance of zero never returns by waiting: the model is simply not offered to this project.
+  if (/"quotaValue"\s*:\s*"0"/.test(bodyText) || /limit:\s*0(?![\d.])/.test(text)) return { scope: "none", unit };
+  if (ids.some((id) => /per\s?day/i.test(id)) || /per\s?day|daily (?:limit|quota)/.test(text)) return { scope: "day", unit };
+  if (ids.some((id) => /per\s?minute/i.test(id)) || /per\s?minute/.test(text)) return { scope: "minute", unit };
+  return { scope: "unknown", unit };
+}
+
 /** Classify an HTTP failure from Gemini by status code and error body. */
 export function classifyGeminiFailure(status: number, bodyText = ""): AiFailureKind {
   const body = bodyText.toLowerCase();
@@ -31,9 +55,10 @@ export function classifyGeminiFailure(status: number, bodyText = ""): AiFailureK
   // The key itself is accepted, but its Google project may not use the Gemini API (not enabled, restricted, suspended).
   if (status === 403) return "permission";
   if (status === 429) {
-    // Daily/monthly quota cannot be fixed by waiting a few seconds; per-minute limits can.
-    const daily = /per\s?day|perday|daily|billing|plan and billing|free_tier_requests/.test(body);
-    return daily ? "quota" : "rate_limited";
+    // A daily limit cannot be fixed by waiting a few seconds; a per-minute limit (requests or tokens) can.
+    // A limit of unknown length is treated as short: it is retried a bounded number of times, never assumed gone for the day.
+    const { scope } = readGeminiLimit(bodyText);
+    return scope === "day" || scope === "none" ? "quota" : "rate_limited";
   }
   if (status === 404) return "model_unavailable";
   if (status === 408 || status === 504) return "timeout";
@@ -94,6 +119,8 @@ const messages: Record<AiFailureKind, string> = {
     "Google refused this Gemini key because its project is not allowed to use the Gemini API (it may be disabled or restricted). Check the key's project in Google AI Studio, or use another key in Settings.",
   keys_exhausted:
     "All your connected Gemini keys have reached their limits for now. Your work is safe — try again later, or add a key from a different Google project in Settings.",
+  still_limited:
+    "Gemini is still limiting requests for your key after several automatic pauses. Everything analysed so far is saved — generate again in a few minutes and Lexi Bridge continues from where it stopped.",
   network:
     "Lexi Bridge could not reach Gemini because of a connection problem. Check your internet connection and try again.",
   timeout:

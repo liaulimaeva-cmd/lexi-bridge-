@@ -1,7 +1,8 @@
 // Browser-safe runner for preparing exam materials: reads the selection, analyses only the
 // parts that are not already saved, a few at a time, and reports progress. A file that
-// cannot be processed is named and skipped; only a key or quota problem stops the run.
-import { aiFailureKindFromMessage } from "@/lib/ai-errors";
+// cannot be processed is named and skipped; a short Gemini limit pauses the run and then
+// continues with the same part at a slower pace; only a key or used-up quota stops it.
+import { aiFailureKindFromMessage, aiFailureMessage } from "@/lib/ai-errors";
 import type { MaterialKind } from "@/lib/exam-materials";
 
 export type PreparedSource = {
@@ -28,6 +29,10 @@ export type PipelineProgress = {
   partsTotal: number;
   currentTitle: string;
   problems: SourceProblem[];
+  /** Set while the run is paused for a Gemini limit: the time (ms since epoch) it continues by itself. */
+  waitingUntil?: number | null;
+  /** True once a limit was met: parts are then sent one at a time with a gap between them. */
+  paced?: boolean;
 };
 
 export const pipelineSteps: { stage: PipelineStage; label: string }[] = [
@@ -41,17 +46,73 @@ export const pipelineSteps: { stage: PipelineStage; label: string }[] = [
 /** A wrong key or exhausted quota on every connected key fails every remaining request, so the run stops at once. */
 export function stopsWholeRun(message: string): boolean {
   const kind = aiFailureKindFromMessage(message);
-  return kind === "invalid_key" || kind === "quota" || kind === "permission" || kind === "keys_exhausted";
+  return kind === "invalid_key" || kind === "quota" || kind === "permission" || kind === "keys_exhausted" || kind === "still_limited";
 }
 
-type RunOptions = {
+/** A per-minute limit or a busy service passes by itself: the part is asked for again after a pause. */
+export function isShortLimit(message: string): boolean {
+  const kind = aiFailureKindFromMessage(message);
+  return kind === "rate_limited" || kind === "overloaded";
+}
+
+/** Gap between requests once Gemini has asked us to slow down. */
+export const PACED_GAP_MS = 4_000;
+/** Pause used when Gemini does not say how long to wait; it grows while the limit keeps returning. */
+export const DEFAULT_PAUSE_MS = 20_000;
+/** A longer wait than this is not a short limit: the run stops with a clear message and keeps what is saved. */
+export const MAX_PAUSE_MS = 90_000;
+export const MAX_PAUSES_PER_PART = 4;
+export const MAX_TOTAL_PAUSE_MS = 8 * 60_000;
+
+type Timing = { sleep?: (ms: number) => Promise<void>; now?: () => number; random?: () => number };
+const realSleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+/** How long to pause: Google's own figure when it gave one, otherwise a growing default; a little jitter either way. Null means "too long to wait". */
+export function pauseLength(askedMs: number | null, streak: number, random: () => number = Math.random): number | null {
+  if (askedMs !== null && askedMs > MAX_PAUSE_MS) return null;
+  const base = askedMs ?? Math.min(60_000, Math.round(DEFAULT_PAUSE_MS * 1.5 ** streak));
+  return Math.round(base + 1000 + random() * 1500);
+}
+
+function limitedAnswer(value: unknown): { waitMs: number | null; busy: boolean } | null {
+  if (typeof value !== "object" || value === null || !("status" in value) || value.status !== "limited") return null;
+  const waitMs = "waitMs" in value && typeof value.waitMs === "number" && Number.isFinite(value.waitMs) ? value.waitMs : null;
+  return { waitMs, busy: "reason" in value && value.reason === "overloaded" };
+}
+
+/**
+ * Runs one request that has no saved parts of its own (the question-writing stage) and, when
+ * Gemini answers with a short limit, pauses and runs it again instead of failing the exam.
+ */
+export async function retryWhenLimited<T>(
+  run: () => Promise<T>,
+  { onWait, maxPauses = 2, sleep = realSleep, now = Date.now, random = Math.random }: Timing & { onWait?: (until: number | null) => void; maxPauses?: number } = {},
+): Promise<T> {
+  for (let pause = 0; ; pause += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      const wait = pauseLength(null, pause + 1, random);
+      if (!isShortLimit(message) || pause >= maxPauses || wait === null) throw error;
+      onWait?.(now() + wait);
+      await sleep(wait);
+      onWait?.(null);
+    }
+  }
+}
+
+
+
+type RunOptions = Timing & {
   prepare: () => Promise<PreparedMaterials>;
+  /** Resolves when the part is saved, or with { status: "limited", waitMs } when Gemini asked for a pause. */
   analyse: (source: PreparedSource, batchIndex: number) => Promise<unknown>;
   onProgress?: (progress: PipelineProgress) => void;
   concurrency?: number;
 };
 
-export async function runMaterialPipeline({ prepare, analyse, onProgress, concurrency = 2 }: RunOptions): Promise<{
+export async function runMaterialPipeline({ prepare, analyse, onProgress, concurrency = 2, sleep = realSleep, now = Date.now, random = Math.random }: RunOptions): Promise<{
   prepared: PreparedMaterials;
   problems: SourceProblem[];
 }> {
@@ -65,6 +126,8 @@ export async function runMaterialPipeline({ prepare, analyse, onProgress, concur
     partsTotal: 0,
     currentTitle: "",
     problems: [],
+    waitingUntil: null,
+    paced: false,
   };
   const report = () => onProgress?.({ ...progress, problems: [...progress.problems] });
   report();
@@ -89,42 +152,103 @@ export async function runMaterialPipeline({ prepare, analyse, onProgress, concur
   progress.partsTotal = work.reduce((total, source) => total + source.pendingBatches.length, 0);
   report();
 
-  const tasks = work.flatMap((source) => source.pendingBatches.map((batchIndex) => ({ source, batchIndex })));
+  type Task = { source: PreparedSource; batchIndex: number; pauses: number };
+  const queue: Task[] = work.flatMap((source) => source.pendingBatches.map((batchIndex) => ({ source, batchIndex, pauses: 0 })));
   const failed = new Set<string>();
   const remaining = new Map(work.map((source) => [source.key, source.pendingBatches.length]));
-  let next = 0;
   let fatal: Error | null = null;
+  let pausedUntil = 0;
+  let nextSlot = 0;
+  let paused = 0;
+  let streak = 0;
+  let workers = Math.max(1, Math.min(concurrency, queue.length));
 
-  async function worker() {
-    while (next < tasks.length && !fatal) {
-      const task = tasks[next];
-      next += 1;
-      if (!task) break;
-      const { source, batchIndex } = task;
-      if (!failed.has(source.key)) {
-        progress.currentTitle = source.title;
-        report();
-        try {
-          await analyse(source, batchIndex);
-        } catch (error) {
-          const reason = error instanceof Error && error.message ? error.message : "It could not be analysed.";
-          if (stopsWholeRun(reason)) {
-            fatal = error instanceof Error ? error : new Error(reason);
-            return;
-          }
-          failed.add(source.key);
-          progress.problems.push({ title: source.title, reason });
-        }
+  /** Waits out a pause and, once slowed down, the gap after the previous request. */
+  async function waitForTurn() {
+    while (!fatal) {
+      const current = now();
+      const start = Math.max(current, pausedUntil, progress.paced ? nextSlot : 0);
+      if (start <= current) {
+        nextSlot = current + PACED_GAP_MS;
+        break;
       }
-      progress.partsDone += 1;
-      const left = (remaining.get(source.key) ?? 1) - 1;
-      remaining.set(source.key, left);
-      if (left === 0) progress.sourcesDone += 1;
+      await sleep(start - current);
+    }
+    if (progress.waitingUntil !== null && now() >= pausedUntil) {
+      progress.waitingUntil = null;
       report();
     }
   }
 
-  await Promise.all(Array.from({ length: Math.max(1, Math.min(concurrency, tasks.length)) }, () => worker()));
+  /** Gemini asked for a pause: the part goes back to the front of the queue and the whole run slows down. */
+  function pauseFor(task: Task, askedMs: number | null, busy: boolean) {
+    const wait = pauseLength(askedMs, streak, random);
+    const current = now();
+    const until = wait === null ? 0 : current + wait;
+    const added = Math.max(0, until - Math.max(pausedUntil, current));
+    if (wait === null || task.pauses >= MAX_PAUSES_PER_PART || paused + added > MAX_TOTAL_PAUSE_MS) {
+      // Say what actually kept happening: a busy service is not the student's key being limited.
+      fatal = new Error(aiFailureMessage(busy ? "overloaded" : "still_limited"));
+      return;
+    }
+    task.pauses += 1;
+    streak += 1;
+    paused += added;
+    pausedUntil = Math.max(pausedUntil, until);
+    progress.paced = true;
+    progress.waitingUntil = pausedUntil;
+    queue.unshift(task);
+    report();
+  }
+
+  function finish(task: Task) {
+    progress.partsDone += 1;
+    const left = (remaining.get(task.source.key) ?? 1) - 1;
+    remaining.set(task.source.key, left);
+    if (left === 0) progress.sourcesDone += 1;
+    report();
+  }
+
+  async function worker() {
+    while (!fatal) {
+      // Once slowed down, a single worker carries on so parts go out one at a time.
+      if (progress.paced && workers > 1) break;
+      const task = queue.shift();
+      if (!task) break;
+      if (failed.has(task.source.key)) {
+        finish(task);
+        continue;
+      }
+      await waitForTurn();
+      if (fatal) break;
+      progress.currentTitle = task.source.title;
+      report();
+      try {
+        const limited = limitedAnswer(await analyse(task.source, task.batchIndex));
+        if (limited) {
+          pauseFor(task, limited.waitMs, limited.busy);
+          continue;
+        }
+        streak = 0;
+      } catch (error) {
+        const reason = error instanceof Error && error.message ? error.message : "It could not be analysed.";
+        if (stopsWholeRun(reason)) {
+          fatal = error instanceof Error ? error : new Error(reason);
+          break;
+        }
+        if (isShortLimit(reason)) {
+          pauseFor(task, null, aiFailureKindFromMessage(reason) === "overloaded");
+          continue;
+        }
+        failed.add(task.source.key);
+        progress.problems.push({ title: task.source.title, reason });
+      }
+      finish(task);
+    }
+    workers -= 1;
+  }
+
+  await Promise.all(Array.from({ length: workers }, () => worker()));
   if (fatal) throw fatal;
 
   if (usable.length > 0 && failed.size === usable.length) {
@@ -133,6 +257,7 @@ export async function runMaterialPipeline({ prepare, analyse, onProgress, concur
 
   progress.stage = "writing";
   progress.currentTitle = "";
+  progress.waitingUntil = null;
   report();
   return { prepared, problems: progress.problems };
 }

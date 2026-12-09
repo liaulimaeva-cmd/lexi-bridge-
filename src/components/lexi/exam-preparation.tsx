@@ -27,7 +27,7 @@ import {
 } from "@/lib/lectures.functions";
 import { generateMockExam } from "@/lib/gemini.functions";
 import { analyzeExamMaterialBatch, prepareExamMaterials } from "@/lib/exam-materials.functions";
-import { runMaterialPipeline, type PipelineProgress } from "@/lib/exam-pipeline";
+import { retryWhenLimited, runMaterialPipeline, type PipelineProgress } from "@/lib/exam-pipeline";
 import { ExamBuildProgress } from "./exam-build-progress";
 import {
   getExamSessions,
@@ -731,7 +731,8 @@ export function ExamPreparation() {
         setBuildProgress({ stage: "writing", sourceCount: 0, reusedSources: 0, sourcesDone: 0, sourcesToAnalyse: 0, partsDone: 0, partsTotal: 0, currentTitle: "", problems: [] });
       }
 
-      const result = await generateMockExam({
+      // The analysed parts are already saved, so a short Gemini limit here only repeats this last stage after a pause.
+      const result = await retryWhenLimited(() => generateMockExam({
         data: {
           lectureIds: selectedLectureIds,
           presentationIds: selectedPresentationIds,
@@ -745,7 +746,7 @@ export function ExamPreparation() {
           exampleImages,
           includeVisuals,
         },
-      });
+      }), { onWait: (until) => setBuildProgress((current) => (current ? { ...current, waitingUntil: until } : current)) });
 
       setBuildProgress((current) => (current ? { ...current, stage: "finishing" } : current));
       setQuestions(result.questions as Question[]);

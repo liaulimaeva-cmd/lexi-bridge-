@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlertCircle, Check, Loader2 } from "lucide-react";
+import { AlertCircle, Check, Hourglass, Loader2 } from "lucide-react";
 import { pipelineSteps, type PipelineProgress } from "@/lib/exam-pipeline";
 
 /** Step-by-step progress while a mock exam is built from many materials. Counts are real, never estimated. */
@@ -34,6 +34,8 @@ export function ExamBuildProgress({ progress }: { progress: PipelineProgress | n
     return "";
   }
 
+  // Recomputed on every tick of the elapsed-seconds timer above.
+  const waitSeconds = progress.waitingUntil ? Math.max(0, Math.ceil((progress.waitingUntil - Date.now()) / 1000)) : null;
   const percent = progress.stage === "analysing" && progress.partsTotal > 0 ? Math.round((progress.partsDone / progress.partsTotal) * 100) : null;
 
   return (
@@ -67,7 +69,19 @@ export function ExamBuildProgress({ progress }: { progress: PipelineProgress | n
           <span style={{ width: `${percent}%` }} />
         </div>
       )}
-      <p className="small mt-2">Keep this page open. If Gemini is busy, Lexi Bridge retries automatically.</p>
+      {waitSeconds !== null && (
+        <p className="exam-build-wait" data-testid="exam-wait">
+          <Hourglass size={14} className="shrink-0" aria-hidden />
+          <span className="min-w-0">
+            Gemini asked for a short pause. Continuing automatically in <span className="tabular-nums">{waitSeconds}s</span> — nothing is lost and there is no need to click again.
+          </span>
+        </p>
+      )}
+      <p className="small mt-2">
+        {progress.paced
+          ? "Keep this page open. Parts are now sent one at a time to stay within your key's per-minute limit, so this takes a little longer."
+          : "Keep this page open. If Gemini is busy, Lexi Bridge retries automatically."}
+      </p>
       {progress.problems.length > 0 && (
         <ul className="exam-build-problems">
           {progress.problems.map((problem) => (

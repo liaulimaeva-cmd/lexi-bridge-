@@ -63,3 +63,12 @@
 - [x] Settings "Gemini API Keys": add, name, masked key, project, status, last use, last error, test, primary, turn off, replace, remove, failover switch, quota explanation.
 - [x] Tests for one key, two projects, same project, exhausted, rate limited, invalid, all exhausted, recovery, exam and multi-part failover, existing single-key accounts.
 - [ ] Verify with real Gemini keys from two Google projects: a live quota or rate-limit switch, and the Settings actions against the real backend. Blocked: this user-managed Supabase project cannot provide an agent student session, and no test keys are available.
+
+## Gemini limits: detect, pause, pace (Dec 9 2026)
+- [x] Audit: per-minute limits were read as a used-up daily quota because of Google's general billing wording; whole-course analysis sends bursts; each account has one key.
+- [x] Limits are read from Google's limit identifier and value; per-minute request and token limits are short, daily or zero limits are quota.
+- [x] Exam analysis pauses for the time Gemini asks, repeats the same part, then continues one part at a time; pauses are bounded; the question-writing stage repeats after a pause.
+- [ ] Track limits per key and per model: skip a model known to be exhausted, try the second model on every key, keep its own failure reason. Needs a small addition to the key table (ask first).
+- [ ] Rest a key only for the time Google states unless the daily limit is confirmed.
+- [ ] "Continue" from the question-writing stage without repeating it, and ask before generating when selected files were left out.
+- [ ] Confirm against a real limited key that Google's answer matches the format the detection expects (server log now records the limit type).

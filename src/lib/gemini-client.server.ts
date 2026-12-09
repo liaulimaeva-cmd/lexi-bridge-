@@ -10,6 +10,7 @@ import {
   classifyGeminiFailure,
   isTemporaryFailure,
   parseRetryAfterMs,
+  readGeminiLimit,
   retryDelayMs,
   type AiFailureKind,
 } from "@/lib/ai-errors";
@@ -31,10 +32,13 @@ export const GEMINI_KEYS_OFF = "All your Gemini keys are switched off. Turn one 
 
 export class GeminiRequestError extends Error {
   kind: AiFailureKind;
-  constructor(kind: AiFailureKind) {
+  /** How long Google asked us to wait, when it said so; lets the caller pause and continue instead of failing. */
+  retryAfterMs: number | null;
+  constructor(kind: AiFailureKind, retryAfterMs: number | null = null) {
     super(aiFailureMessage(kind));
     this.name = "GeminiRequestError";
     this.kind = kind;
+    this.retryAfterMs = retryAfterMs;
   }
 }
 
@@ -68,7 +72,11 @@ async function attemptOnce(url: string, init: RequestInit, options: Required<Opt
     const body = await response.text().catch(() => "");
     const kind = classifyGeminiFailure(response.status, body);
     // Provider detail stays in server logs; the student sees a clear, safe message. Keys are never logged.
-    console.error(`Gemini request failed (${response.status}, ${kind}):`, body.slice(0, 500));
+    const limit = response.status === 429 ? readGeminiLimit(body) : null;
+    console.error(
+      `Gemini request failed (${response.status}, ${kind}${limit ? `, limit: ${limit.unit} per ${limit.scope}` : ""}):`,
+      body.slice(0, 500),
+    );
     return { ok: false, kind, retryAfterMs: parseRetryAfterMs(response.headers.get("retry-after"), body), project: detectProject(body) };
   } catch (error) {
     const kind: AiFailureKind = controller.signal.aborted ? "timeout" : "network";
@@ -103,6 +111,8 @@ async function runPolicy(url: string, init: RequestInit, options: Required<Optio
     }
     // Report a wrong key from the fallback; otherwise keep the primary model's reason.
     if (result.kind === "invalid_key") failure = { ...failure, kind: "invalid_key" };
+    // The main model is out for the day but the fallback is only briefly limited: a short pause can still finish the work.
+    else if (failure.kind === "quota" && result.kind === "rate_limited") failure = { ...result, project: result.project || failure.project };
   }
   return failure;
 }
@@ -115,7 +125,7 @@ async function runPolicy(url: string, init: RequestInit, options: Required<Optio
 export async function geminiFetch(url: string, init: RequestInit, opts: Options = {}): Promise<Response> {
   const outcome = await runPolicy(url, init, resolve(opts));
   if (outcome.ok) return outcome.response;
-  throw new GeminiRequestError(outcome.kind);
+  throw new GeminiRequestError(outcome.kind, outcome.retryAfterMs);
 }
 
 /* ---------- The student's key pool ---------- */
@@ -209,7 +219,7 @@ export async function geminiFetchWithKeys(pool: GeminiKeyPool, url: string, init
 
     let decision = decideFailure(outcome.kind, outcome.retryAfterMs);
     // Overload, network trouble or a request Gemini cannot accept would fail on every key.
-    if (!decision.switchKey) throw new GeminiRequestError(outcome.kind);
+    if (!decision.switchKey) throw new GeminiRequestError(outcome.kind, outcome.retryAfterMs);
 
     if (outcome.project) key.detectedProject = outcome.project;
     const { next, sameProject } = remainingAfterFailure(candidates, key, decision);
@@ -218,7 +228,7 @@ export async function geminiFetchWithKeys(pool: GeminiKeyPool, url: string, init
       outcome = await runPolicy(url, keyed, options, outcome);
       if (outcome.ok) return succeed(key, outcome);
       decision = decideFailure(outcome.kind, outcome.retryAfterMs);
-      if (!decision.switchKey) throw new GeminiRequestError(outcome.kind);
+      if (!decision.switchKey) throw new GeminiRequestError(outcome.kind, outcome.retryAfterMs);
     }
 
     last = outcome;
@@ -234,6 +244,6 @@ export async function geminiFetchWithKeys(pool: GeminiKeyPool, url: string, init
     if (candidates.length > 0 && outcome.kind === "rate_limited") await options.sleep(KEY_SWITCH_PAUSE_MS);
   }
 
-  const limitReached = last.kind === "quota" || last.kind === "rate_limited";
-  throw new GeminiRequestError(severalKeys && limitReached ? "keys_exhausted" : last.kind);
+  // A per-minute limit passes on its own, so it stays a pause; only used-up quotas on several keys mean nothing is left.
+  throw new GeminiRequestError(severalKeys && last.kind === "quota" ? "keys_exhausted" : last.kind, last.retryAfterMs);
 }

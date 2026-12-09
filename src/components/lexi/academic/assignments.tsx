@@ -1,3 +1,4 @@
+import { continueAfterPause } from "@/lib/ai-pause";
 import { AiProgress, ErrorState, LoadingState } from "../states";
 import { useRef, useState, type ChangeEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -73,7 +74,7 @@ export function Assignments() {
   const [openSavedId, setOpenSavedId] = useState<string | null>(null);
 
   const decoding = useMutation({
-    mutationFn: () => decode({ data: { instructions, file } }),
+    mutationFn: () => continueAfterPause(() => decode({ data: { instructions, file } }), { label: "The assignment guide" }),
     onMutate: () => { setOpenSavedId(null); saving.reset(); },
   });
   const saving = useMutation({

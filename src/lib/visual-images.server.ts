@@ -2,6 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { askAcademicGemini } from "@/lib/academic-ai.server";
+import type { AiFailureKind } from "@/lib/ai-errors";
+import { GeminiRequestError } from "@/lib/gemini-client.server";
 import { imageRequestSchema, imageVisualSchema, isAllowedImageUrl, isFreeLicense, type ImageRequest, type ImageVisual } from "@/lib/visual-engine";
 
 /**
@@ -16,7 +18,7 @@ type Candidate = {
   license: string; licenseUrl: string; attributionRequired: boolean; mimeType: string;
   provider: "Wikimedia Commons" | "Openverse";
 };
-type Context = { supabase: SupabaseClient<Database>; userId: string };
+type Context = { supabase: SupabaseClient<Database>; userId: string; sleep?: (ms: number) => Promise<void> };
 
 const agent = { "User-Agent": "LexiBridge/1.0 (academic study app; licensed image lookup)", Accept: "application/json" };
 const plain = (value: unknown): string =>
@@ -123,6 +125,26 @@ Return JSON only: {"relevant":true,"revealsAnswer":false}`,
 
 /** Returns a licence-checked, relevance-checked image, or null. Never returns a loosely related image. */
 export async function resolveImageRequest(context: Context, raw: unknown, question: string): Promise<ImageVisual | null> {
+  const pace = newPace();
+  const image = await findImage(context, raw, question, pace);
+  // Nothing was decided about the photo: the caller pauses and asks again rather than reporting "no match".
+  if (!image && pace.stopped) throw pace.stopped;
+  return image;
+}
+
+export const PHOTO_CHECK_GAP_MS = 1_500;
+const realSleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+type Pace = { checks: number; stopped: GeminiRequestError | null };
+const newPace = (): Pace => ({ checks: 0, stopped: null });
+
+function stopsPhotoChecks(kind: AiFailureKind): boolean {
+  return isShortPhotoLimit(kind) || kind === "quota" || kind === "keys_exhausted" || kind === "invalid_key" || kind === "permission";
+}
+function isShortPhotoLimit(kind: AiFailureKind): boolean {
+  return kind === "rate_limited" || kind === "overloaded";
+}
+
+async function findImage(context: Context, raw: unknown, question: string, pace: Pace): Promise<ImageVisual | null> {
   const request = imageRequestSchema.safeParse(raw);
   if (!request.success) return null;
   let candidates: Candidate[] = [];
@@ -132,8 +154,16 @@ export async function resolveImageRequest(context: Context, raw: unknown, questi
   }
   for (const candidate of candidates.slice(0, 3)) {
     let accepted = false;
+    // Photo checks are extra Gemini requests: they are spaced out instead of sent back to back.
+    if (pace.checks > 0) await (context.sleep ?? realSleep)(PHOTO_CHECK_GAP_MS);
+    pace.checks += 1;
     try { accepted = await confirmsQuestion(context, candidate, request.data, question); } catch (error) {
       console.error("Image relevance check failed:", error instanceof Error ? error.message : "unknown");
+      // A limit, a used-up quota or a rejected key fails every further check too: stop asking instead of dropping photos one by one.
+      if (error instanceof GeminiRequestError && stopsPhotoChecks(error.kind)) {
+        pace.stopped = error;
+        return null;
+      }
     }
     if (!accepted) continue;
     const image = imageVisualSchema.safeParse({
@@ -152,8 +182,10 @@ export async function resolveImageRequest(context: Context, raw: unknown, questi
  * image or an invalid visual (so the question is dropped), and an image the model
  * tried to supply by itself is always discarded.
  */
-export async function resolveQuestionImages(context: Context, questions: unknown[], limit = 2): Promise<void> {
+export async function resolveQuestionImages(context: Context, questions: unknown[], limit = 2): Promise<PhotoOutcome> {
   let used = 0;
+  let deferred = 0;
+  const pace = newPace();
   for (const item of questions) {
     if (!item || typeof item !== "object") continue;
     const question = item as Record<string, unknown>;
@@ -161,8 +193,14 @@ export async function resolveQuestionImages(context: Context, questions: unknown
     if (kind === "image") { question["visual"] = { kind: "rejected" }; continue; }
     if (kind !== "image_request") continue;
     const text = typeof question["question"] === "string" ? question["question"] : "";
-    const image = used < limit ? await resolveImageRequest(context, question["visual"], text) : null;
+    // After a limit no further check is sent; those questions are counted so the caller can ask for them again after a pause.
+    const image = used < limit && !pace.stopped ? await findImage(context, question["visual"], text, pace) : null;
+    if (!image && used < limit && pace.stopped && isShortPhotoLimit(pace.stopped.kind)) deferred += 1;
     used += 1;
     question["visual"] = image ?? { kind: "rejected" };
   }
+  return { deferred, waitMs: pace.stopped?.retryAfterMs ?? null };
 }
+
+/** `deferred` photo questions were not decided because Gemini asked for a pause. */
+export type PhotoOutcome = { deferred: number; waitMs: number | null };

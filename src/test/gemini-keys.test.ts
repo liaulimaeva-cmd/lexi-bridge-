@@ -127,7 +127,7 @@ describe("which failures switch keys", () => {
 
   it("rests a rate-limited key for the time Google asks, within bounds", () => {
     expect(decideFailure("rate_limited", null).restMs).toBe(60_000);
-    expect(decideFailure("rate_limited", 90_000).restMs).toBe(90_000);
+    expect(decideFailure("rate_limited", 90_000).restMs).toBe(91_000);
     expect(decideFailure("rate_limited", 3_600_000).restMs).toBe(600_000);
   });
 });

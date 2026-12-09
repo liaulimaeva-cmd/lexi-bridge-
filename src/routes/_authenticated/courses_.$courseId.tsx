@@ -1,3 +1,4 @@
+import { continueAfterPause } from "@/lib/ai-pause";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -166,12 +167,15 @@ const handlePresentationUpload = async (
           "_",
         );
 
-        const storagePath = `${authData.user.id}/${courseId}/${crypto.randomUUID()}-${safeFileName}`;
+        const newPath = () => `${authData.user.id}/${courseId}/${crypto.randomUUID()}-${safeFileName}`;
 
         const mimeType =
           file.type || mimeTypes[extension] || "application/octet-stream";
 
-        await uploadPresentationBytes(storagePath, file, mimeType, (progress) => updateStatus(index, { progress }));
+        // A scanned PDF is read by Gemini. On a short limit the file is sent again after a pause instead of being listed as failed.
+await continueAfterPause(async () => {
+const storagePath = newPath();
+await uploadPresentationBytes(storagePath, file, mimeType, (progress) => updateStatus(index, { progress }));
         uploadedPath = storagePath;
         updateStatus(index, { status: "Processing", progress: 100 });
 
@@ -184,6 +188,7 @@ const handlePresentationUpload = async (
             courseId,
           },
         });
+}, { label: `Reading ${file.name}` });
 
         successfulUploads++;
         updateStatus(index, { status: "Complete", progress: 100 });

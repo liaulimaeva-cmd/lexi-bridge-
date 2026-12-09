@@ -1025,6 +1025,10 @@ h1 { font-family: var(--font-display); font-size: 34px; font-weight: 600; letter
 .field input:focus, .field select:focus, .field textarea:focus, .search-input:focus, .filter-select:focus { outline: 2px solid color-mix(in oklab, var(--primary) 22%, transparent); border-color: var(--primary); }
 .field input, .field select, .field textarea, .search-input, .filter-select { border-color: var(--border-strong); }
 .ai-progress { background: var(--secondary); }
+.ai-pause { position: fixed; z-index: 60; right: 20px; bottom: 20px; display: flex; gap: 12px; align-items: flex-start; width: min(420px, calc(100vw - 32px)); padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border); border-left: 3px solid var(--primary); background: var(--card); color: var(--foreground); box-shadow: 0 10px 30px oklch(0.3 0.03 30 / 0.16); }
+.ai-pause svg { color: var(--primary); margin-top: 2px; }
+.ai-pause .small { color: var(--muted-foreground); margin-top: 2px; line-height: 1.5; }
+@media (max-width: 640px) { .ai-pause { right: 16px; bottom: 16px; } }
 .state-empty .icon-box { background: var(--lilac); color: var(--primary); }
 .sidebar-backdrop { background: oklch(0.3 0.03 30 / 0.32) !important; }
 @media (max-width: 640px) { h1 { font-size: 27px; } }

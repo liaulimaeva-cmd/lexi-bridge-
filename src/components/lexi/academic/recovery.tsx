@@ -1,3 +1,4 @@
+import { continueAfterPause } from "@/lib/ai-pause";
 import { AiProgress, ErrorState, LoadingState } from "../states";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -26,8 +27,8 @@ export function LectureRecovery({ lectureId, segment }: { lectureId?: string; se
   const [passage, setPassage] = useState("");
   const [activeSegment, setActiveSegment] = useState<number | null>(null);
   const segmentRefs = useRef(new Map<number, HTMLButtonElement>());
-  const recovery = useMutation({ mutationFn: (text: string) => recover({ data: { lectureId: lectureId ?? "", passage: text } }) });
-  const language = useMutation({ mutationFn: (text: string) => decode({ data: { lectureId: lectureId ?? "", passage: text } }) });
+  const recovery = useMutation({ mutationFn: (text: string) => continueAfterPause(() => recover({ data: { lectureId: lectureId ?? "", passage: text } }), { label: "The explanation" }) });
+  const language = useMutation({ mutationFn: (text: string) => continueAfterPause(() => decode({ data: { lectureId: lectureId ?? "", passage: text } }), { label: "The explanation" }) });
 
   // Arriving from a slide or timestamp link: select and show that part of the transcript.
   useEffect(() => {

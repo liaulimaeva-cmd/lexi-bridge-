@@ -102,7 +102,50 @@ export async function retryWhenLimited<T>(
   }
 }
 
+export type VisualRetry<B = unknown> = { blueprint: B; lectureLanguage: string; count: number; waitMs: number | null };
+export const MAX_VISUAL_ROUNDS = 2;
 
+/**
+ * The exam's text questions exist, but Gemini asked for a pause while the visual questions (or the
+ * photo checks for them) were made. Waits, asks only for the missing visual questions and adds
+ * them; the text questions are never written again. Gives up after a bounded number of rounds.
+ */
+export async function completeExamVisuals<Q extends { question: string }, B>({
+  questions, retry, ask, add, onWait, maxRounds = MAX_VISUAL_ROUNDS, sleep = realSleep, now = Date.now, random = Math.random,
+}: Timing & {
+  questions: Q[];
+  retry: VisualRetry<B> | null | undefined;
+  ask: (resume: { blueprint: B; lectureLanguage: string; count: number; avoid: string[] }) => Promise<{ questions: Q[]; visualRetry?: VisualRetry<B> | null; visualNotice?: string | null }>;
+  add: (questions: Q[], extra: Q[]) => Q[];
+  onWait?: (until: number | null) => void;
+  maxRounds?: number;
+}): Promise<{ questions: Q[]; missing: number; notice: string | null }> {
+  let pending = retry ?? null;
+  let current = questions;
+  let notice: string | null = null;
+  for (let round = 0; pending && round < maxRounds; round += 1) {
+    const wait = pauseLength(pending.waitMs, round, random);
+    if (wait === null) break;
+    onWait?.(now() + wait);
+    await sleep(wait);
+    onWait?.(null);
+    try {
+      const more = await ask({
+        blueprint: pending.blueprint,
+        lectureLanguage: pending.lectureLanguage,
+        count: pending.count,
+        avoid: current.map((question) => question.question.slice(0, 1000)).slice(0, 40),
+      });
+      current = add(current, more.questions);
+      pending = more.visualRetry ?? null;
+      notice = more.visualNotice ?? null;
+    } catch (error) {
+      // Still limited: wait once more. Anything else ends the visual step; the exam itself is kept.
+      if (!isShortLimit(error instanceof Error ? error.message : "")) break;
+    }
+  }
+  return { questions: current, missing: pending?.count ?? 0, notice };
+}
 
 type RunOptions = Timing & {
   prepare: () => Promise<PreparedMaterials>;

@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { AlertCircle, Loader2, RefreshCw, Settings, type LucideIcon } from "lucide-react";
+import { getAiPause, subscribeAiPause } from "@/lib/ai-pause";
+import { AlertCircle, Hourglass, Loader2, RefreshCw, Settings, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { aiFailureKindFromMessage, aiProgressHint } from "@/lib/ai-errors";
 
@@ -101,6 +102,34 @@ export function AiProgress({ active, label }: { active: boolean; label: string }
         <div className="ai-progress-bar" aria-hidden><span /></div>
       </div>
       <span className="small tabular-nums" aria-hidden>{seconds}s</span>
+    </div>
+  );
+}
+
+/**
+ * Shown on every signed-in screen while a Gemini request is paused for a short limit:
+ * what is waiting, a countdown, and that it continues by itself.
+ */
+export function AiPauseNotice() {
+  const pause = useSyncExternalStore(subscribeAiPause, getAiPause, () => null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!pause) return;
+    const timer = window.setInterval(() => tick((value) => value + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [pause]);
+
+  if (!pause) return null;
+  const seconds = Math.max(0, Math.ceil((pause.until - Date.now()) / 1000));
+  return (
+    <div className="ai-pause" role="status" aria-live="polite">
+      <Hourglass size={18} className="shrink-0" aria-hidden />
+      <div className="min-w-0">
+        <p className="font-semibold">Gemini asked for a short pause</p>
+        <p className="small">
+          {pause.label} continues automatically in <span className="tabular-nums">{seconds}</span> s. Nothing is lost — no need to click again.
+        </p>
+      </div>
     </div>
   );
 }

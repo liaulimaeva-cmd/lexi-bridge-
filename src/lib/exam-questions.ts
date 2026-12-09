@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { resolveSourceRefs } from "@/lib/exam-materials";
 import { generatedVisual, validatedVisual, type EducationalVisual } from "@/lib/visual-engine";
 
@@ -175,6 +176,32 @@ export function mergeVisualQuestions(
   });
   return merged;
 }
+
+/** Adds visual questions that arrived after a pause; the questions already written keep their text and answers. */
+export function addVisualQuestions(
+  questions: NormalizedExamQuestion[],
+  extra: NormalizedExamQuestion[],
+  questionCount: number,
+): NormalizedExamQuestion[] {
+  if (extra.length === 0) return questions;
+  const visuals = questions.filter((question) => question.visual);
+  const seen = new Set(visuals.map((question) => question.question.toLocaleLowerCase()));
+  const fresh = extra.filter((question) => question.visual && !seen.has(question.question.toLocaleLowerCase()));
+  return mergeVisualQuestions(questions.filter((question) => !question.visual), [...visuals, ...fresh], questionCount);
+}
+
+/** What the screen sends back to ask only for missing visual questions: the first run's study blueprint and the questions to avoid. */
+export const visualResumeSchema = z.object({
+  blueprint: z.object({
+    vocabulary: z.array(z.record(z.string(), z.unknown())).max(100),
+    grammar: z.array(z.record(z.string(), z.unknown())).max(100),
+    learningPriorities: z.array(z.string().max(2000)).max(60),
+  }).refine((value) => JSON.stringify(value).length <= 200_000, "The study blueprint is too large."),
+  lectureLanguage: z.string().max(40),
+  count: z.number().int().min(1).max(4),
+  avoid: z.array(z.string().max(1000)).max(40),
+});
+export type VisualResume = z.infer<typeof visualResumeSchema>;
 
 export function visualQuestionTarget(questionCount: number): number {
   return Math.max(1, Math.min(4, Math.round(questionCount / 4)));

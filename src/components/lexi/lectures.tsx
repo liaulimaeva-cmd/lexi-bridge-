@@ -1,3 +1,4 @@
+import { continueAfterPause } from "@/lib/ai-pause";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
@@ -264,12 +265,15 @@ const handleCoursePresentationUpload = async (
           "_",
         );
 
-        const storagePath = `${authData.user.id}/${courseFilter}/${crypto.randomUUID()}-${safeFileName}`;
+        const newPath = () => `${authData.user.id}/${courseFilter}/${crypto.randomUUID()}-${safeFileName}`;
 
         const mimeType =
           file.type || mimeTypes[extension] || "application/octet-stream";
 
-        const { error: uploadError } = await supabase.storage
+        // A scanned PDF is read by Gemini. On a short limit the file is sent again after a pause instead of being listed as failed.
+await continueAfterPause(async () => {
+const storagePath = newPath();
+const { error: uploadError } = await supabase.storage
           .from("lecture-presentations")
           .upload(storagePath, file, {
             upsert: false,
@@ -287,6 +291,7 @@ const handleCoursePresentationUpload = async (
             courseId: courseFilter,
           },
         });
+}, { label: `Reading ${file.name}` });
 
         successfulUploads++;
       } catch (error) {
@@ -2228,7 +2233,7 @@ export function LectureDetail({ id }: { id: string }) {
       setSelectionError("");
       setSelectedTermPreview(null);
 
-      const result = await analyzeSelectedAcademicTerm({
+      const result = await continueAfterPause(() => analyzeSelectedAcademicTerm({
         data: {
           lectureId: id,
           selectedText,
@@ -2236,7 +2241,7 @@ export function LectureDetail({ id }: { id: string }) {
           lectureLanguage: l.lecture_language,
           nativeLanguage,
         },
-      });
+      }), { label: "The explanation" });
 
       setSelectedTermPreview(result);
     } catch (error) {
@@ -2291,7 +2296,7 @@ export function LectureDetail({ id }: { id: string }) {
         "_",
       );
 
-      const storagePath = `${authData.user.id}/${id}/${crypto.randomUUID()}-${safeFileName}`;
+      const newPath = () => `${authData.user.id}/${id}/${crypto.randomUUID()}-${safeFileName}`;
 
       const mimeTypes: Record<string, string> = {
         pdf: "application/pdf",
@@ -2299,7 +2304,10 @@ export function LectureDetail({ id }: { id: string }) {
         pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       };
 
-      const { error: uploadError } = await supabase.storage
+      // A scanned PDF is read by Gemini. On a short limit the file is sent again after a pause instead of being listed as failed.
+await continueAfterPause(async () => {
+const storagePath = newPath();
+const { error: uploadError } = await supabase.storage
         .from("lecture-presentations")
         .upload(storagePath, file, {
           upsert: false,
@@ -2317,6 +2325,7 @@ export function LectureDetail({ id }: { id: string }) {
           fileName: file.name,
         },
       });
+}, { label: `Reading ${file.name}` });
 
       const updatedLecture = await getLectureById({
         data: { id },

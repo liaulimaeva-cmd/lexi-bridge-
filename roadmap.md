@@ -69,6 +69,9 @@
 - [x] Limits are read from Google's limit identifier and value; per-minute request and token limits are short, daily or zero limits are quota.
 - [x] Exam analysis pauses for the time Gemini asks, repeats the same part, then continues one part at a time; pauses are bounded; the question-writing stage repeats after a pause.
 - [ ] Track limits per key and per model: skip a model known to be exhausted, try the second model on every key, keep its own failure reason. Needs a small addition to the key table (ask first).
-- [ ] Rest a key only for the time Google states unless the daily limit is confirmed.
+- [x] A rate-limited key rests for the time Google states (a minute when it gives none).
 - [ ] "Continue" from the question-writing stage without repeating it, and ask before generating when selected files were left out.
 - [ ] Confirm against a real limited key that Google's answer matches the format the detection expects (server log now records the limit type).
+- [x] Pause-and-continue beyond exam analysis: exam visual questions and photo checks (only the missing visuals are asked for again), notes, Lecture Practice, Concept Map, Assignment Decoder, Lecture Recovery, calendar dates, term explanations, Regenerate visual and scanned PDF uploads; shared notice with a countdown; photo checks spaced out and stopped at the first limit.
+- [ ] Not paused on purpose: live term analysis during a recording (the next chunk retries by itself), and the optional AI wording in Understanding Gaps and Slide Connections (they keep their non-AI result when Gemini is limited).
+- [ ] A paused request cannot use Google's exact wait time outside exams (errors reach the screen as text), so it waits about 20, 30, then 45 seconds.

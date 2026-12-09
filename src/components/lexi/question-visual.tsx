@@ -1,3 +1,4 @@
+import { continueAfterPause } from "@/lib/ai-pause";
 import { useState } from "react";
 import { ImagePlus, Loader2, RefreshCw } from "lucide-react";
 import { regenerateQuestionVisual } from "@/lib/academic.functions";
@@ -23,13 +24,13 @@ export function QuestionVisual({ question, subject = "", onVisual }: {
   async function regenerate() {
     setBusy(true); setMessage(""); setFailed(false);
     try {
-      const result = await regenerateQuestionVisual({
+      const result = await continueAfterPause(() => regenerateQuestionVisual({
         data: {
           question: question.question, options: question.options ?? [], correctAnswer: question.correctAnswer,
           explanation: question.explanation, subject: subject.slice(0, 200),
           ...(question.visual ? { currentVisual: question.visual } : {}),
         },
-      });
+      }), { label: "The visual" });
       if (result.visual) {
         onVisual(result.visual);
         setMessage("Visual updated. The question, your answer and the timer were not changed.");

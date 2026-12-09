@@ -1,4 +1,5 @@
 
+import { continueAfterPause } from "@/lib/ai-pause";
 import { ErrorState } from "./states";
 import { aiFailureKindFromMessage } from "@/lib/ai-errors";
 import { useEffect, useRef, useState } from "react";
@@ -27,7 +28,7 @@ import {
 } from "@/lib/lectures.functions";
 import { generateMockExam } from "@/lib/gemini.functions";
 import { analyzeExamMaterialBatch, prepareExamMaterials } from "@/lib/exam-materials.functions";
-import { retryWhenLimited, runMaterialPipeline, type PipelineProgress } from "@/lib/exam-pipeline";
+import { completeExamVisuals, retryWhenLimited, runMaterialPipeline, type PipelineProgress } from "@/lib/exam-pipeline";
 import { ExamBuildProgress } from "./exam-build-progress";
 import {
   getExamSessions,
@@ -37,7 +38,7 @@ import {
 import { CustomLearningInputs } from "./custom-learning-inputs";
 import { EducationalVisual } from "./educational-visual";
 import { QuestionVisual } from "./question-visual";
-import { replaceQuestionVisual } from "@/lib/exam-questions";
+import { addVisualQuestions, replaceQuestionVisual } from "@/lib/exam-questions";
 import { examDeadline, remainingExamSeconds, examExpired, type ExampleImage, type EducationalVisual as Visual } from "@/lib/learning-tools";
 import type { Json } from "@/integrations/supabase/types";
 import { groupPresentationsByCourse } from "@/lib/academic-tools";
@@ -637,7 +638,7 @@ export function ExamPreparation() {
       }
 
       const safeFileName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      const storagePath = `${authData.user.id}/${crypto.randomUUID()}-${safeFileName}`;
+      const newPath = () => `${authData.user.id}/${crypto.randomUUID()}-${safeFileName}`;
 
       const mimeTypes: Record<string, string> = {
         pdf: "application/pdf",
@@ -648,7 +649,10 @@ export function ExamPreparation() {
       const mimeType =
         file.type || mimeTypes[extension] || "application/octet-stream";
 
-      const { error: uploadError } = await supabase.storage
+      // A scanned PDF is read by Gemini. On a short limit the file is sent again after a pause instead of being listed as failed.
+await continueAfterPause(async () => {
+const storagePath = newPath();
+const { error: uploadError } = await supabase.storage
         .from("lecture-presentations")
         .upload(storagePath, file, {
           upsert: false,
@@ -669,6 +673,7 @@ export function ExamPreparation() {
             : {}),
         },
       });
+}, { label: `Reading ${file.name}` });
 
       const updatedPresentations = await getMyPresentations();
       setPresentations(updatedPresentations);
@@ -732,21 +737,38 @@ export function ExamPreparation() {
       }
 
       // The analysed parts are already saved, so a short Gemini limit here only repeats this last stage after a pause.
-      const result = await retryWhenLimited(() => generateMockExam({
-        data: {
-          lectureIds: selectedLectureIds,
-          presentationIds: selectedPresentationIds,
-          ...(selectedCourseId ? { courseId: selectedCourseId } : {}),
-          topic: cleanTopic,
-          questionCount,
-          difficulty,
-          examLanguage,
-          questionTypes: selectedQuestionTypes,
-          additionalInstructions: additionalInstructions.trim(),
-          exampleImages,
-          includeVisuals,
-        },
-      }), { onWait: (until) => setBuildProgress((current) => (current ? { ...current, waitingUntil: until } : current)) });
+      const examRequest = {
+        lectureIds: selectedLectureIds,
+        presentationIds: selectedPresentationIds,
+        ...(selectedCourseId ? { courseId: selectedCourseId } : {}),
+        topic: cleanTopic,
+        questionCount,
+        difficulty,
+        examLanguage,
+        questionTypes: selectedQuestionTypes,
+        additionalInstructions: additionalInstructions.trim(),
+        exampleImages,
+        includeVisuals,
+      };
+      const showWait = (until: number | null) => setBuildProgress((current) => (current ? { ...current, waitingUntil: until } : current));
+      const result = await retryWhenLimited(() => generateMockExam({ data: examRequest }), { onWait: showWait });
+
+      // Gemini asked for a pause while the visual questions were made: wait, then ask only for those. The text questions stay as they are.
+      const visuals = await completeExamVisuals({
+        questions: result.questions,
+        retry: result.visualRetry,
+        ask: (visualsOnly) => generateMockExam({ data: { ...examRequest, visualsOnly } }),
+        add: (current, extra) => addVisualQuestions(current, extra, questionCount),
+        onWait: showWait,
+      });
+      result.questions = visuals.questions;
+      if (visuals.missing > 0) {
+        result.visualNotice = visuals.questions.some((question) => question.visual)
+          ? `Gemini kept limiting requests, so ${visuals.missing} visual question${visuals.missing === 1 ? "" : "s"} could not be added. The rest of the exam is complete.`
+          : "Gemini kept limiting requests, so this exam contains text questions only. You can generate again in a few minutes to retry visuals.";
+      } else if (visuals.notice && !visuals.questions.some((question) => question.visual)) {
+        result.visualNotice = visuals.notice;
+      }
 
       setBuildProgress((current) => (current ? { ...current, stage: "finishing" } : current));
       setQuestions(result.questions as Question[]);

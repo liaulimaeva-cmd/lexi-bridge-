@@ -1,4 +1,5 @@
 
+import { continueAfterPause } from "@/lib/ai-pause";
 import { AiProgress, ErrorState } from "./states";
 import { aiFailureKindFromMessage } from "@/lib/ai-errors";
 import { useEffect, useState } from "react";
@@ -210,13 +211,13 @@ async function handleGenerateNotes() {
 
   try {
     if (sourceType === "lecture" && selectedLecture) {
-      const result = await generateLectureNotes({
+      const result = await continueAfterPause(() => generateLectureNotes({
         data: {
           lectureId: selectedLecture.id,
           transcript: selectedLecture.transcript,
           lectureLanguage: selectedLecture.lecture_language,
         },
-      });
+      }), { label: "Your notes" });
 
       setSelectedLecture((previous) =>
         previous
@@ -227,11 +228,11 @@ async function handleGenerateNotes() {
           : previous,
       );
     } else if (sourceType === "presentation" && selectedPresentation) {
-      const result = await generatePresentationNotes({
+      const result = await continueAfterPause(() => generatePresentationNotes({
         data: {
           presentationId: selectedPresentation.id,
         },
-      });
+      }), { label: "Your notes" });
 
       setSelectedPresentation((previous) =>
         previous

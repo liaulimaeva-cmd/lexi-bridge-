@@ -1,3 +1,4 @@
+import { AiPauseNotice } from "./states";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -315,6 +316,7 @@ export function Shell({
 
         <div className="content">{children}</div>
       </main>
+      <AiPauseNotice />
     </div>
   );
 }

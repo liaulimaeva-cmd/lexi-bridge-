@@ -1,4 +1,5 @@
 
+import { continueAfterPause } from "@/lib/ai-pause";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   CalendarDays,
@@ -389,11 +390,11 @@ export function AcademicCalendar() {
       setActionError("");
       setAiMessage("");
 
-      const result = await extractCalendarEventsFromLecture({
+      const result = await continueAfterPause(() => extractCalendarEventsFromLecture({
         data: {
           lectureId: selectedLectureId,
         },
-      });
+      }), { label: "The date search" });
 
       setAiMessage(result.message);
       await loadData();

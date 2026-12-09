@@ -1,4 +1,5 @@
 
+import { continueAfterPause } from "@/lib/ai-pause";
 import { AiProgress, ErrorState } from "./states";
 import { aiFailureKindFromMessage } from "@/lib/ai-errors";
 import { useEffect, useState } from "react";
@@ -251,7 +252,7 @@ const selectedPresentations =
     setError("");
     resetSession();
 
-    const result = await generateLecturePractice({
+    const result = await continueAfterPause(() => generateLecturePractice({
       data: {
         ...(sourceType === "lecture"
           ? {
@@ -276,7 +277,7 @@ const selectedPresentations =
         difficulty,
         practiceLanguage,
       },
-    });
+    }), { label: "Your practice" });
 
     setQuestions(result.questions as Question[]);
   } catch (err) {

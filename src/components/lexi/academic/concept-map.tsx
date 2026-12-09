@@ -1,3 +1,4 @@
+import { continueAfterPause } from "@/lib/ai-pause";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -432,10 +433,10 @@ export function ConceptMap() {
   const courseId = chosenCourse || (courses.length === 1 ? courses[0]?.id ?? "" : "");
   const map = useQuery({
     queryKey: ["concept-map", courseId], enabled: Boolean(courseId), retry: false,
-    queryFn: () => loadMap({ data: { courseId, refresh: false } }),
+    queryFn: () => continueAfterPause(() => loadMap({ data: { courseId, refresh: false } }), { label: "The concept map" }),
   });
   const rebuild = useMutation({
-    mutationFn: () => loadMap({ data: { courseId, refresh: true } }),
+    mutationFn: () => continueAfterPause(() => loadMap({ data: { courseId, refresh: true } }), { label: "The concept map" }),
     onSuccess: (result) => { queryClient.setQueryData(["concept-map", courseId], result); setSelectedId(null); },
   });
   const data = map.data;

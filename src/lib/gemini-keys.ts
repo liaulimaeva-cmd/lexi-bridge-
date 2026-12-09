@@ -9,6 +9,7 @@ export const MAX_KEYS_PER_REQUEST = 5;
 /** Google does not tell us when a quota returns, so an exhausted key is simply tried again after this rest. */
 export const QUOTA_REST_MS = 60 * 60_000;
 export const RATE_LIMIT_REST_MS = 60_000;
+export const MIN_RATE_LIMIT_REST_MS = 5_000;
 export const MAX_RATE_LIMIT_REST_MS = 10 * 60_000;
 
 export type GeminiKeyStatus = "ok" | "quota_exhausted" | "rate_limited" | "invalid" | "permission";
@@ -89,7 +90,8 @@ export function decideFailure(kind: AiFailureKind, retryAfterMs: number | null):
     case "rate_limited":
       return {
         status: "rate_limited",
-        restMs: Math.min(MAX_RATE_LIMIT_REST_MS, Math.max(RATE_LIMIT_REST_MS, retryAfterMs ?? 0)),
+        // Google's own figure when it gave one (a per-minute limit often clears in seconds); a minute otherwise.
+        restMs: retryAfterMs === null ? RATE_LIMIT_REST_MS : Math.min(MAX_RATE_LIMIT_REST_MS, Math.max(MIN_RATE_LIMIT_REST_MS, retryAfterMs + 1000)),
         switchKey: true,
         sharedByProject: true,
       };

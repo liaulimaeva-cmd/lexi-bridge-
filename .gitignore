@@ -31,7 +31,8 @@ dist-ssr
 *.sln
 *.sw?
 
-# Environment files
-.env
+# .env is tracked on purpose: it holds only the public backend address and publishable key the build needs.
+# Private keys never go in it; they live in project secrets.
 .env.*
 !.env.example
+.env.local

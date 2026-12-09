@@ -51,3 +51,4 @@ use the editor.
 - Photographs enter only through `src/lib/visual-images.server.ts` (free-licence search, host allow-list, Gemini relevance check on the actual image) and keep source, author and licence inside the question JSON; no match means no image.
 - Regenerating a visual returns only a visual (`regenerateQuestionVisual`) and is applied with `replaceQuestionVisual`; question text, options, answer, explanation, timer and answers are never rewritten.
 - Concept Map layout, relationship types, search and zoom maths live in pure `src/lib/concept-layout.ts` (tested for non-overlap); new map fields are optional so maps saved earlier still open.
+- `.env` stays tracked and holds only public values (backend URL, publishable key, project id); the build reads them, so removing or ignoring the file blanks the app. Private keys go in project secrets only.

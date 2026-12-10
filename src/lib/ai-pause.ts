@@ -2,6 +2,7 @@
 // visuals, scanned uploads). A short limit or a busy service pauses, shows a countdown and
 // repeats the same request; anything else, or a limit that keeps returning, is reported as it is.
 import { PACED_GAP_MS, isShortLimit, pauseLength } from "@/lib/exam-pipeline";
+import { aiRetryAfterMs } from "@/lib/ai-errors";
 
 /** Pauses before a request is given up: about 20, 30 and 45 seconds, which outlasts a per-minute limit. */
 export const MAX_AI_PAUSES = 3;
@@ -61,7 +62,7 @@ export async function continueAfterPause<T>(
       return await run();
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      const wait = pauseLength(null, pause, random);
+      const wait = pauseLength(aiRetryAfterMs(error), pause, random);
       if (!isShortLimit(message) || pause >= maxPauses || wait === null) throw error;
       const id = Symbol(label);
       const until = now() + wait;

@@ -1,3 +1,4 @@
+import { isShortLimit } from "@/lib/exam-pipeline";
 import { continueAfterPause } from "@/lib/ai-pause";
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
@@ -172,13 +173,13 @@ const handlePresentationUpload = async (
         const mimeType =
           file.type || mimeTypes[extension] || "application/octet-stream";
 
-        // A scanned PDF is read by Gemini. On a short limit the file is sent again after a pause instead of being listed as failed.
-await continueAfterPause(async () => {
+        // Upload once; a temporary Gemini limit repeats only processing of this stored object.
 const storagePath = newPath();
 await uploadPresentationBytes(storagePath, file, mimeType, (progress) => updateStatus(index, { progress }));
         uploadedPath = storagePath;
         updateStatus(index, { status: "Processing", progress: 100 });
 
+        await continueAfterPause(async () => {
         await uploadPresentation({
           data: {
             storagePath,
@@ -194,7 +195,7 @@ await uploadPresentationBytes(storagePath, file, mimeType, (progress) => updateS
         updateStatus(index, { status: "Complete", progress: 100 });
       } catch (error) {
         updateStatus(index, { status: "Failed", error: error instanceof Error ? error.message : "Upload failed." });
-        if (uploadedPath) await supabase.storage.from("lecture-presentations").remove([uploadedPath]);
+        if (uploadedPath && !isShortLimit(error instanceof Error ? error.message : "")) await supabase.storage.from("lecture-presentations").remove([uploadedPath]);
         console.error(`Presentation upload failed: ${file.name}`, error);
 
         errors.push(

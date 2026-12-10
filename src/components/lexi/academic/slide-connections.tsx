@@ -1,3 +1,4 @@
+import { continueAfterPause } from "@/lib/ai-pause";
 import { AiProgress, ErrorState, LoadingState } from "../states";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -52,10 +53,10 @@ export function SlideConnections() {
   const key = ["slide-connection", presentationId, lectureId];
   const connection = useQuery({
     queryKey: key, enabled: Boolean(presentationId && lectureId), retry: false,
-    queryFn: () => connect({ data: { presentationId, lectureId, refresh: false } }),
+    queryFn: () => continueAfterPause(() => connect({ data: { presentationId, lectureId, refresh: false } }), { label: "Slide Connections" }),
   });
   const rematch = useMutation({
-    mutationFn: () => connect({ data: { presentationId, lectureId, refresh: true } }),
+    mutationFn: () => continueAfterPause(() => connect({ data: { presentationId, lectureId, refresh: true } }), { label: "Slide Connections" }),
     onSuccess: (result) => queryClient.setQueryData(key, result),
   });
 

@@ -17,7 +17,7 @@ class FakeSocket {
   drop() { this.readyState = 3; this.handlers.get("close")?.(); }
 }
 const sockets: FakeSocket[] = [];
-const mocks = vi.hoisted(() => ({ token: vi.fn() }));
+const mocks = vi.hoisted(() => ({ token: vi.fn(), analyse: vi.fn() }));
 
 vi.mock("@deepgram/sdk", () => ({
   DeepgramClient: class {
@@ -31,7 +31,7 @@ vi.mock("@/components/lexi/language-preferences", () => ({
   NativeLanguageSelect: () => null,
 }));
 vi.mock("@tanstack/react-router", () => ({ Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a> }));
-vi.mock("@/lib/gemini.functions", () => ({ analyzeLectureTerms: vi.fn(async () => ({ terms: [] })), analyzeSelectedAcademicTerm: vi.fn() }));
+vi.mock("@/lib/gemini.functions", () => ({ analyzeLectureTerms: mocks.analyse, analyzeSelectedAcademicTerm: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/lib/lectures.functions", () => {
   const names = ["saveLecture", "getMyLectures", "getMyCourseStats", "getLectureById", "updateLectureAcademicTerms", "deleteLecture", "updateLectureCourse", "processLecturePresentation", "deleteLecturePresentation", "getMyPresentations", "getPresentationUrl", "uploadPresentation", "deletePresentation"];
@@ -49,6 +49,7 @@ class FakeRecorder {
 
 beforeEach(() => {
   sockets.length = 0;
+  mocks.analyse.mockReset().mockResolvedValue({ terms: [] });
   mocks.token.mockResolvedValue({ success: true, token: "temporary" });
   vi.stubGlobal("MediaRecorder", FakeRecorder);
   Object.defineProperty(navigator, "mediaDevices", {
@@ -56,7 +57,7 @@ beforeEach(() => {
     value: { getUserMedia: vi.fn(async () => ({ getTracks: () => [{ stop: vi.fn() }] })) },
   });
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.clearAllMocks(); vi.useRealTimers(); });
 
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
@@ -104,5 +105,28 @@ describe("Live Lecture pause and resume", () => {
     await screen.findByRole("button", { name: "Pause" });
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.getByText("First part.")).toBeInTheDocument();
+  });
+});
+
+
+describe("completed recording analysis", () => {
+  it("keeps a result that finishes while paused instead of analysing the segment again", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    mocks.analyse.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    render(<LiveLecture />);
+    fireEvent.click(screen.getByRole("button", { name: "Start Recording" }));
+    await screen.findByRole("button", { name: "Pause" });
+    act(() => sockets[0]?.final("Equilibrium is where supply meets demand."));
+    vi.useFakeTimers();
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(mocks.analyse).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    await act(async () => { finish({ terms: [{ term: "Equilibrium", translation: "균형", definition: "Supply equals demand", example: "Market equilibrium" }] }); });
+    expect(screen.getByRole("heading", { name: "Equilibrium" })).toBeInTheDocument();
+    expect(screen.getByText("Equilibrium is where supply meets demand.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(mocks.analyse).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 });

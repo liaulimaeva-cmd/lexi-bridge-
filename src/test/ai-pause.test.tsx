@@ -1,9 +1,9 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { aiFailureMessage } from "@/lib/ai-errors";
+import { aiFailureMessage, aiErrorMessage, aiRetryAfterMs, parseRetryAfterMs } from "@/lib/ai-errors";
 import { MAX_AI_PAUSES, continueAfterPause, getAiPause, resetAiPause } from "@/lib/ai-pause";
 import { PACED_GAP_MS, completeExamVisuals } from "@/lib/exam-pipeline";
-import { addVisualQuestions } from "@/lib/exam-questions";
+import { addVisualQuestions, appendMissingVisualQuestions } from "@/lib/exam-questions";
 import { decideFailure } from "@/lib/gemini-keys";
 import { AiPauseNotice } from "@/components/lexi/states";
 
@@ -101,7 +101,7 @@ describe("visual questions after a pause", () => {
     const ask = vi.fn();
     const result = await completeExamVisuals({ questions: [text(1)], retry: null, ask, add, ...clock() });
     expect(ask).not.toHaveBeenCalled();
-    expect(result).toEqual({ questions: [text(1)], missing: 0, notice: null });
+    expect(result).toEqual({ questions: [text(1)], missing: 0, notice: null, retry: null });
   });
 
   it("waits as long as Gemini asked, then asks only for the missing visual questions", async () => {
@@ -131,7 +131,10 @@ describe("visual questions after a pause", () => {
     const ask = vi.fn().mockRejectedValue(limited());
     const result = await completeExamVisuals({ questions: [text(1), text(2)], retry: retry(2), ask, add, ...clock() });
     expect(ask).toHaveBeenCalledTimes(2);
-    expect(result).toEqual({ questions: [text(1), text(2)], missing: 2, notice: null });
+    expect(result.questions).toEqual([text(1), text(2)]);
+    expect(result.missing).toBe(2);
+    expect(result.retry?.count).toBe(2);
+    expect(result.notice).toBe(aiFailureMessage("rate_limited"));
   });
 
   it("stops asking when the failure is not a short limit", async () => {
@@ -168,5 +171,55 @@ describe("how long a rate-limited key rests", () => {
     expect(decideFailure("rate_limited", 0).restMs).toBe(5_000);
     expect(decideFailure("rate_limited", null).restMs).toBe(60_000);
     expect(decideFailure("rate_limited", 3_600_000).restMs).toBe(600_000);
+  });
+});
+
+
+describe("final reliability preservation", () => {
+  it("honours Google's RetryInfo after the error crosses RPC as text", async () => {
+    const delay = parseRetryAfterMs(null, '{"retryDelay":"7.5s"}');
+    const error = new Error(aiErrorMessage("rate_limited", delay));
+    expect(aiRetryAfterMs(error)).toBe(7500);
+    const timing = clock();
+    const run = vi.fn().mockRejectedValueOnce(error).mockResolvedValue("complete");
+    await expect(continueAfterPause(run, timing)).resolves.toBe("complete");
+    expect(timing.sleeps).toEqual([8500]);
+  });
+
+  it("uses fallback waits only when Google gives no retry delay", () => {
+    expect(aiRetryAfterMs(limited())).toBeNull();
+    expect(parseRetryAfterMs(null, '{"retryDelay":{"seconds":"12","nanos":500000000}}')).toBe(12500);
+  });
+
+  it("does not replay a request earlier than an excessive Google wait", async () => {
+    const timing = clock();
+    const run = vi.fn().mockRejectedValue(new Error(aiErrorMessage("rate_limited", 180000)));
+    await expect(continueAfterPause(run, timing)).rejects.toThrow();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(timing.sleeps).toEqual([]);
+  });
+
+  it.each(["Understanding Gaps", "Slide Connections", "Scanned PDF", "Recording terms", "Photo checks"])("pauses %s on TPM and resumes the same work", async (label) => {
+    const timing = clock();
+    const input = { storedPath: "owner/course/scanned.pdf", pendingSegment: "Demand shifts the equilibrium" };
+    const process = vi.fn().mockRejectedValueOnce(new Error(aiErrorMessage("rate_limited", 9000))).mockResolvedValue("done");
+    await expect(continueAfterPause(() => process(input), { ...timing, label })).resolves.toBe("done");
+    expect(process.mock.calls).toEqual([[input], [input]]);
+    expect(timing.sleeps).toEqual([10000]);
+  });
+
+  it("keeps completed questions and pending photo checks across a later continuation", async () => {
+    const completed = [text(1), visual(1)];
+    const pendingQuestions = [{ question: "Inspect this plant", visual: { kind: "image_request", query: "plant" } }];
+    const first = await completeExamVisuals({ questions: completed, retry: { ...retry(1), pendingQuestions }, ask: vi.fn().mockResolvedValue({ questions: [], visualRetry: { ...retry(1), pendingQuestions } }), add: appendMissingVisualQuestions, maxRounds: 1, ...clock() });
+    expect(first.questions[1]).toBe(completed[1]);
+    expect(first.retry?.pendingQuestions).toEqual(pendingQuestions);
+    const ask = vi.fn().mockResolvedValue({ questions: [visual(2)], visualRetry: null });
+    const later = await completeExamVisuals({ questions: first.questions, retry: first.retry, ask, add: appendMissingVisualQuestions, ...clock() });
+    expect(ask.mock.calls[0]?.[0]).toMatchObject({ pendingQuestions, count: 1, avoid: ["Text 1", "Visual 1"] });
+    expect(later.questions.map((q) => q.question)).toEqual(["Text 1", "Visual 1", "Visual 2"]);
+    expect(later.questions[0]).toBe(completed[0]);
+    expect(later.questions[1]).toBe(completed[1]);
+    expect(later.retry).toBeNull();
   });
 });

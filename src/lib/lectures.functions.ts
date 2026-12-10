@@ -1,3 +1,4 @@
+import { isShortLimit } from "@/lib/exam-pipeline";
 
 import { geminiFetchWithKeys, type GeminiKeyPool } from "@/lib/gemini-client.server";
 import { loadGeminiKeys } from "@/lib/gemini-keys.server";
@@ -1180,9 +1181,9 @@ export const uploadPresentation = createServerFn({
         textLength: extractedText.length,
       };
     } catch (error) {
-      await context.supabase.storage
-        .from(PRESENTATION_BUCKET)
-        .remove([data.storagePath]);
+      if (!isShortLimit(error instanceof Error ? error.message : "")) {
+        await context.supabase.storage.from(PRESENTATION_BUCKET).remove([data.storagePath]);
+      }
 
       console.error(
         "Presentation upload processing failed:",
@@ -1498,9 +1499,9 @@ if (!extractedText) {
         textLength: extractedText.length,
       };
     } catch (error) {
-      await context.supabase.storage
-        .from(PRESENTATION_BUCKET)
-        .remove([data.storagePath]);
+      if (!isShortLimit(error instanceof Error ? error.message : "")) {
+        await context.supabase.storage.from(PRESENTATION_BUCKET).remove([data.storagePath]);
+      }
 
       console.error("Presentation processing failed:", error);
 

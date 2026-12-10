@@ -200,8 +200,21 @@ export const visualResumeSchema = z.object({
   lectureLanguage: z.string().max(40),
   count: z.number().int().min(1).max(4),
   avoid: z.array(z.string().max(1000)).max(40),
+  pendingQuestions: z.array(z.record(z.string(), z.unknown())).max(4).optional(),
 });
 export type VisualResume = z.infer<typeof visualResumeSchema>;
+
+/** Later completion appends only new visuals: existing question indexes and answers stay intact. */
+export function appendMissingVisualQuestions<Q extends { question: string; visual?: unknown }>(current: Q[], extra: Q[]): Q[] {
+  const seen = new Set(current.map((item) => item.question.toLocaleLowerCase()));
+  const fresh = extra.filter((item) => {
+    const key = item.question.toLocaleLowerCase();
+    if (!item.visual || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return [...current, ...fresh];
+}
 
 export function visualQuestionTarget(questionCount: number): number {
   return Math.max(1, Math.min(4, Math.round(questionCount / 4)));

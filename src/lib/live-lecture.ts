@@ -26,3 +26,12 @@ export function appendTranscriptSegment(existing: string, incoming: string): str
 export function connectionNeedsReconnect(readyState: number | undefined): boolean {
   return readyState !== 1;
 }
+
+/** Take one valid term-analysis request without discarding accumulated recording text. */
+export function takePendingTranscript(text: string): { chunk: string; remaining: string } {
+  const normalized = normalizeTranscriptSegment(text);
+  if (normalized.length <= 10_000) return { chunk: normalized, remaining: "" };
+  const boundary = normalized.lastIndexOf(" ", 10_000);
+  const end = boundary > 0 ? boundary : 10_000;
+  return { chunk: normalized.slice(0, end), remaining: normalized.slice(end).trim() };
+}

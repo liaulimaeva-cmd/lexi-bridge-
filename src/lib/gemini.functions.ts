@@ -1964,6 +1964,8 @@ export const generateMockExam = createServerFn({
     // Photo questions left undecided because Gemini asked for a pause during the photo checks.
     let photosDeferred = 0;
     let photoWaitMs: number | null = null;
+    let pendingPhotoQuestions: Record<string, unknown>[] = [];
+    let photoFailureMessage: string | null = null;
     // 1–3. Load the student's own selected lectures, course lectures and presentations.
     const examSources = await loadExamSources(context.supabase, context.userId, {
       lectureIds: data.lectureIds,
@@ -2114,11 +2116,13 @@ async function askForQuestions(
         const photos = await resolveQuestionImages({ supabase: context.supabase, userId: context.userId }, list);
         photosDeferred = photos.deferred;
         photoWaitMs = photos.waitMs;
+        pendingPhotoQuestions = photos.pendingQuestions;
+        photoFailureMessage = photos.failureMessage;
       }
 
       const valid = normalizeExamQuestions(list, data.questionTypes, options);
 
-      if (valid.length > 0) return valid;
+      if (valid.length > 0 || photosDeferred > 0) return valid;
 
       problem =
         "No question was complete. Each needs an allowed type, a question, a correct answer, an explanation, exactly four distinct options for multiple choice (one equal to correctAnswer)" +
@@ -2341,7 +2345,7 @@ Return JSON only: {"questions":[{"type":"multiple_choice","question":"...","opti
 
     let questions = textQuestions.slice(0, data.questionCount);
     let visualNotice: string | null = null;
-    let visualRetry: { blueprint: typeof studyBlueprint; lectureLanguage: string; count: number; waitMs: number | null } | null = null;
+    let visualRetry: { blueprint: typeof studyBlueprint; lectureLanguage: string; count: number; waitMs: number | null; pendingQuestions?: Record<string, unknown>[] } | null = null;
 
     if (data.includeVisuals || resume) {
       const visualCount = resume ? resume.count : visualQuestionTarget(data.questionCount);
@@ -2350,6 +2354,16 @@ Return JSON only: {"questions":[{"type":"multiple_choice","question":"...","opti
       const existingQuestions = resume ? resume.avoid : questions.map((question) => question.question).slice(0, 20);
 
       try {
+        if (resume?.pendingQuestions?.length) {
+          const { resolveQuestionImages } = await import("@/lib/visual-images.server");
+          const list = structuredClone(resume.pendingQuestions);
+          const photos = await resolveQuestionImages({ supabase: context.supabase, userId: context.userId }, list);
+          photosDeferred = photos.deferred;
+          photoWaitMs = photos.waitMs;
+          pendingPhotoQuestions = photos.pendingQuestions;
+          photoFailureMessage = photos.failureMessage;
+          visualQuestions = normalizeExamQuestions(list, data.questionTypes, { requireVisual: true, allowImages: true, sourceTitles });
+        } else {
         visualQuestions = await askForQuestions(
           `You are an examination designer creating ${visualCount} VISUAL question(s) for the actual university subject in the source materials.
 ORIGINAL STUDY MATERIALS:
@@ -2365,22 +2379,25 @@ Return JSON only: {"questions":[{"type":"${data.questionTypes[0]}","question":".
           0.2,
           { requireVisual: true, allowImages: true, sourceTitles },
         );
+        }
       } catch (error) {
         console.error(
           "Visual question generation failed:",
           error instanceof Error ? error.message : "unknown error",
         );
         if (error instanceof GeminiRequestError && (error.kind === "rate_limited" || error.kind === "overloaded")) limited = error;
+        else visualNotice = error instanceof Error ? error.message : "Visual generation could not finish.";
       }
 
       // A short limit is not "visuals failed": the screen pauses and asks only for the missing visual questions.
       const missing = visualCount - Math.min(visualCount, visualQuestions.length);
-      if (missing > 0 && (limited || photosDeferred > 0)) {
+      if (missing > 0) {
         visualRetry = {
           blueprint: studyBlueprint,
           lectureLanguage: detectedSourceLanguage,
           count: missing,
           waitMs: limited ? limited.retryAfterMs : photoWaitMs,
+          ...(pendingPhotoQuestions.length ? { pendingQuestions: pendingPhotoQuestions.slice(0, 4) } : {}),
         };
       }
 
@@ -2392,6 +2409,9 @@ Return JSON only: {"questions":[{"type":"${data.questionTypes[0]}","question":".
           visualQuestions.slice(0, visualCount),
           data.questionCount,
         );
+      }
+      if (missing > 0 && (visualNotice || photoFailureMessage)) {
+        visualNotice = visualNotice ?? photoFailureMessage;
       }
       if (visualQuestions.length === 0 && !visualRetry) {
         visualNotice =

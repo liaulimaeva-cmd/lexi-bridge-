@@ -2,7 +2,7 @@
 // parts that are not already saved, a few at a time, and reports progress. A file that
 // cannot be processed is named and skipped; a short Gemini limit pauses the run and then
 // continues with the same part at a slower pace; only a key or used-up quota stops it.
-import { aiFailureKindFromMessage, aiFailureMessage } from "@/lib/ai-errors";
+import { aiFailureKindFromMessage, aiFailureMessage, aiRetryAfterMs } from "@/lib/ai-errors";
 import type { MaterialKind } from "@/lib/exam-materials";
 
 export type PreparedSource = {
@@ -93,7 +93,7 @@ export async function retryWhenLimited<T>(
       return await run();
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      const wait = pauseLength(null, pause + 1, random);
+      const wait = pauseLength(aiRetryAfterMs(error), pause + 1, random);
       if (!isShortLimit(message) || pause >= maxPauses || wait === null) throw error;
       onWait?.(now() + wait);
       await sleep(wait);
@@ -102,7 +102,7 @@ export async function retryWhenLimited<T>(
   }
 }
 
-export type VisualRetry<B = unknown> = { blueprint: B; lectureLanguage: string; count: number; waitMs: number | null };
+export type VisualRetry<B = unknown> = { blueprint: B; lectureLanguage: string; count: number; waitMs: number | null; pendingQuestions?: Record<string, unknown>[] };
 export const MAX_VISUAL_ROUNDS = 2;
 
 /**
@@ -115,11 +115,11 @@ export async function completeExamVisuals<Q extends { question: string }, B>({
 }: Timing & {
   questions: Q[];
   retry: VisualRetry<B> | null | undefined;
-  ask: (resume: { blueprint: B; lectureLanguage: string; count: number; avoid: string[] }) => Promise<{ questions: Q[]; visualRetry?: VisualRetry<B> | null; visualNotice?: string | null }>;
+  ask: (resume: { blueprint: B; lectureLanguage: string; count: number; avoid: string[]; pendingQuestions?: Record<string, unknown>[] }) => Promise<{ questions: Q[]; visualRetry?: VisualRetry<B> | null; visualNotice?: string | null }>;
   add: (questions: Q[], extra: Q[]) => Q[];
   onWait?: (until: number | null) => void;
   maxRounds?: number;
-}): Promise<{ questions: Q[]; missing: number; notice: string | null }> {
+}): Promise<{ questions: Q[]; missing: number; notice: string | null; retry: VisualRetry<B> | null }> {
   let pending = retry ?? null;
   let current = questions;
   let notice: string | null = null;
@@ -134,6 +134,7 @@ export async function completeExamVisuals<Q extends { question: string }, B>({
         blueprint: pending.blueprint,
         lectureLanguage: pending.lectureLanguage,
         count: pending.count,
+        ...(pending.pendingQuestions?.length ? { pendingQuestions: pending.pendingQuestions } : {}),
         avoid: current.map((question) => question.question.slice(0, 1000)).slice(0, 40),
       });
       current = add(current, more.questions);
@@ -141,10 +142,12 @@ export async function completeExamVisuals<Q extends { question: string }, B>({
       notice = more.visualNotice ?? null;
     } catch (error) {
       // Still limited: wait once more. Anything else ends the visual step; the exam itself is kept.
+      notice = error instanceof Error ? error.message : "Could not finish the missing visuals. Your completed questions are kept.";
       if (!isShortLimit(error instanceof Error ? error.message : "")) break;
+      pending = { ...pending, waitMs: aiRetryAfterMs(error) };
     }
   }
-  return { questions: current, missing: pending?.count ?? 0, notice };
+  return { questions: current, missing: pending?.count ?? 0, notice, retry: pending };
 }
 
 type RunOptions = Timing & {
@@ -280,7 +283,7 @@ export async function runMaterialPipeline({ prepare, analyse, onProgress, concur
           break;
         }
         if (isShortLimit(reason)) {
-          pauseFor(task, null, aiFailureKindFromMessage(reason) === "overloaded");
+          pauseFor(task, aiRetryAfterMs(error), aiFailureKindFromMessage(reason) === "overloaded");
           continue;
         }
         failed.add(task.source.key);

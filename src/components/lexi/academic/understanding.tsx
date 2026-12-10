@@ -1,3 +1,4 @@
+import { continueAfterPause } from "@/lib/ai-pause";
 import { AiProgress, ErrorState, LoadingState } from "../states";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -49,9 +50,9 @@ export function UnderstandingTopicCard({ topic }: { topic: UnderstandingTopic })
 export function Understanding() {
   const analyse = useServerFn(getUnderstandingAnalysis);
   const queryClient = useQueryClient();
-  const query = useQuery({ queryKey: ["understanding"], queryFn: () => analyse({ data: { refresh: false } }) });
+  const query = useQuery({ queryKey: ["understanding"], retry: false, queryFn: () => continueAfterPause(() => analyse({ data: { refresh: false } }), { label: "Understanding Gaps" }) });
   const refresh = useMutation({
-    mutationFn: () => analyse({ data: { refresh: true } }),
+    mutationFn: () => continueAfterPause(() => analyse({ data: { refresh: true } }), { label: "Understanding Gaps" }),
     onSuccess: (result) => queryClient.setQueryData(["understanding"], result),
   });
   const analysis = query.data?.analysis;

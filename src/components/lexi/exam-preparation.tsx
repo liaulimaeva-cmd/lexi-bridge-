@@ -38,7 +38,7 @@ import {
 import { CustomLearningInputs } from "./custom-learning-inputs";
 import { EducationalVisual } from "./educational-visual";
 import { QuestionVisual } from "./question-visual";
-import { addVisualQuestions, replaceQuestionVisual } from "@/lib/exam-questions";
+import { addVisualQuestions, appendMissingVisualQuestions, replaceQuestionVisual } from "@/lib/exam-questions";
 import { examDeadline, remainingExamSeconds, examExpired, type ExampleImage, type EducationalVisual as Visual } from "@/lib/learning-tools";
 import type { Json } from "@/integrations/supabase/types";
 import { groupPresentationsByCourse } from "@/lib/academic-tools";
@@ -304,6 +304,11 @@ export function ExamPreparation() {
   const [exampleImages, setExampleImages] = useState<ExampleImage[]>([]);
   const [includeVisuals, setIncludeVisuals] = useState(false);
   const [visualNotice, setVisualNotice] = useState("");
+  const [visualContinuation, setVisualContinuation] = useState<{
+    request: Parameters<typeof generateMockExam>[0]["data"];
+    retry: NonNullable<Awaited<ReturnType<typeof generateMockExam>>["visualRetry"]>;
+  } | null>(null);
+  const [continuingVisuals, setContinuingVisuals] = useState(false);
   const [sourceNotices, setSourceNotices] = useState<string[]>([]);
   const [coverageNote, setCoverageNote] = useState("");
   const [buildProgress, setBuildProgress] = useState<PipelineProgress | null>(null);
@@ -572,6 +577,7 @@ export function ExamPreparation() {
   function resetExam() {
     setDeadline(null); setRemainingSeconds(null); setTimeExpired(false); expiryHandled.current = false;
     setVisualNotice("");
+    setVisualContinuation(null);
     setSourceNotices([]);
     setCoverageNote("");
     setQuestions([]);
@@ -649,8 +655,7 @@ export function ExamPreparation() {
       const mimeType =
         file.type || mimeTypes[extension] || "application/octet-stream";
 
-      // A scanned PDF is read by Gemini. On a short limit the file is sent again after a pause instead of being listed as failed.
-await continueAfterPause(async () => {
+      // Upload once; a temporary Gemini limit repeats only processing of this stored object.
 const storagePath = newPath();
 const { error: uploadError } = await supabase.storage
         .from("lecture-presentations")
@@ -661,6 +666,7 @@ const { error: uploadError } = await supabase.storage
 
       if (uploadError) throw uploadError;
 
+      await continueAfterPause(async () => {
       await uploadPresentation({
         data: {
           storagePath,
@@ -762,10 +768,11 @@ const { error: uploadError } = await supabase.storage
         onWait: showWait,
       });
       result.questions = visuals.questions;
+      setVisualContinuation(visuals.retry ? { request: examRequest, retry: visuals.retry } : null);
       if (visuals.missing > 0) {
         result.visualNotice = visuals.questions.some((question) => question.visual)
           ? `Gemini kept limiting requests, so ${visuals.missing} visual question${visuals.missing === 1 ? "" : "s"} could not be added. The rest of the exam is complete.`
-          : "Gemini kept limiting requests, so this exam contains text questions only. You can generate again in a few minutes to retry visuals.";
+          : "Gemini kept limiting requests, so this exam contains text questions only. Continue missing visuals when you are ready.";
       } else if (visuals.notice && !visuals.questions.some((question) => question.visual)) {
         result.visualNotice = visuals.notice;
       }
@@ -821,6 +828,27 @@ const { error: uploadError } = await supabase.storage
       updated[index] = answer;
       return updated;
     });
+  }
+
+  async function continueMissingVisuals() {
+    if (!visualContinuation || continuingVisuals || submitted) return;
+    setContinuingVisuals(true);
+    try {
+      const result = await completeExamVisuals({
+        questions,
+        retry: { ...visualContinuation.retry, waitMs: 0 },
+        ask: (visualsOnly) => generateMockExam({ data: { ...visualContinuation.request, visualsOnly } }),
+        add: appendMissingVisualQuestions,
+      });
+      const added = result.questions.length - questions.length;
+      setQuestions(result.questions);
+      setAnswers((current) => [...current, ...new Array<string>(added).fill("")]);
+      setStudentOverrides((current) => [...current, ...new Array<boolean>(added).fill(false)]);
+      setVisualContinuation(result.retry ? { ...visualContinuation, retry: result.retry } : null);
+      setVisualNotice(result.missing ? `${result.missing} visual question(s) still pending. Completed questions and answers are kept. Continue again later. ${result.notice ?? ""}` : "Missing visuals added. Your existing questions, answers and deadline are unchanged.");
+    } finally {
+      setContinuingVisuals(false);
+    }
   }
 
   function selectMatchingAnswer(
@@ -1590,6 +1618,7 @@ const { error: uploadError } = await supabase.storage
                   {visualNotice}
                 </p>
               )}
+              {visualContinuation && !submitted && <Button variant="outline" className="mb-5" disabled={continuingVisuals} onClick={() => void continueMissingVisuals()}><RefreshCw size={16} />{continuingVisuals ? "Continuing missing visuals…" : `Continue missing visuals (${visualContinuation.retry.count})`}</Button>}
               {(coverageNote || sourceNotices.length > 0) && (
                 <div className="empty-note mb-5" role="status">
                   {coverageNote && <p>{coverageNote}</p>}

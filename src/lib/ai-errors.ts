@@ -90,6 +90,8 @@ export function parseRetryAfterMs(header: string | null, bodyText = "", now = Da
   }
   const match = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(bodyText);
   if (match) return Math.round(Number(match[1]) * 1000);
+  const duration = /"retryDelay"\s*:\s*\{\s*"seconds"\s*:\s*"?(\d+)"?(?:\s*,\s*"nanos"\s*:\s*(\d+))?/.exec(bodyText);
+  if (duration) return Number(duration[1]) * 1000 + Math.ceil(Number(duration[2] ?? 0) / 1_000_000);
   return null;
 }
 
@@ -138,10 +140,24 @@ export function aiFailureMessage(kind: AiFailureKind): string {
 
 /** Recognise the failure kind from a message shown to the student (errors cross the server boundary as text). */
 export function aiFailureKindFromMessage(message: string): AiFailureKind | null {
+  message = message.replace(/ Google retry delay: \d+ ms\.$/, "");
   const found = (Object.keys(messages) as AiFailureKind[]).find((kind) => messages[kind] === message);
   if (found) return found;
   if (/api key not found|connect gemini in settings|gemini keys are switched off/i.test(message)) return "invalid_key";
   return null;
+}
+
+/** Safe retry metadata survives RPC error serialization and ordinary Error rewrapping. */
+export function aiErrorMessage(kind: AiFailureKind, retryAfterMs: number | null): string {
+  const message = aiFailureMessage(kind);
+  return retryAfterMs !== null && Number.isFinite(retryAfterMs) && retryAfterMs >= 0
+    ? `${message} Google retry delay: ${Math.ceil(retryAfterMs)} ms.` : message;
+}
+
+export function aiRetryAfterMs(error: unknown): number | null {
+  if (typeof error === "object" && error !== null && "retryAfterMs" in error && typeof error.retryAfterMs === "number" && Number.isFinite(error.retryAfterMs) && error.retryAfterMs >= 0) return error.retryAfterMs;
+  const match = / Google retry delay: (\d+) ms\.$/.exec(error instanceof Error ? error.message : "");
+  return match ? Number(match[1]) : null;
 }
 
 /** Messages shown while an AI request is running, by seconds elapsed. Honest about automatic retries. */

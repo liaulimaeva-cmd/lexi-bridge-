@@ -185,6 +185,7 @@ async function findImage(context: Context, raw: unknown, question: string, pace:
 export async function resolveQuestionImages(context: Context, questions: unknown[], limit = 2): Promise<PhotoOutcome> {
   let used = 0;
   let deferred = 0;
+  const pendingQuestions: Record<string, unknown>[] = [];
   const pace = newPace();
   for (const item of questions) {
     if (!item || typeof item !== "object") continue;
@@ -195,12 +196,15 @@ export async function resolveQuestionImages(context: Context, questions: unknown
     const text = typeof question["question"] === "string" ? question["question"] : "";
     // After a limit no further check is sent; those questions are counted so the caller can ask for them again after a pause.
     const image = used < limit && !pace.stopped ? await findImage(context, question["visual"], text, pace) : null;
-    if (!image && used < limit && pace.stopped && isShortPhotoLimit(pace.stopped.kind)) deferred += 1;
+    if (!image && pace.stopped && isShortPhotoLimit(pace.stopped.kind)) {
+      deferred += 1;
+      pendingQuestions.push(structuredClone(question));
+    }
     used += 1;
     question["visual"] = image ?? { kind: "rejected" };
   }
-  return { deferred, waitMs: pace.stopped?.retryAfterMs ?? null };
+  return { deferred, waitMs: pace.stopped?.retryAfterMs ?? null, pendingQuestions, failureMessage: pace.stopped?.message ?? null };
 }
 
 /** `deferred` photo questions were not decided because Gemini asked for a pause. */
-export type PhotoOutcome = { deferred: number; waitMs: number | null };
+export type PhotoOutcome = { deferred: number; waitMs: number | null; pendingQuestions: Record<string, unknown>[]; failureMessage: string | null };

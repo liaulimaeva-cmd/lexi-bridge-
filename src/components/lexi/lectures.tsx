@@ -50,6 +50,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   appendTranscriptSegment,
   connectionNeedsReconnect,
+  takePendingTranscript,
 } from "@/lib/live-lecture";
 
 type AcademicTerm = {
@@ -270,8 +271,7 @@ const handleCoursePresentationUpload = async (
         const mimeType =
           file.type || mimeTypes[extension] || "application/octet-stream";
 
-        // A scanned PDF is read by Gemini. On a short limit the file is sent again after a pause instead of being listed as failed.
-await continueAfterPause(async () => {
+        // Upload once; a temporary Gemini limit repeats only processing of this stored object.
 const storagePath = newPath();
 const { error: uploadError } = await supabase.storage
           .from("lecture-presentations")
@@ -282,6 +282,7 @@ const { error: uploadError } = await supabase.storage
 
         if (uploadError) throw uploadError;
 
+        await continueAfterPause(async () => {
         await uploadPresentation({
           data: {
             storagePath,
@@ -1070,6 +1071,7 @@ export function LiveLecture() {
   const [interimTranscript, setInterimTranscript] = useState("");
   const [academicTerms, setAcademicTerms] = useState<AcademicTerm[]>([]);
   const [isAnalyzingTerms, setIsAnalyzingTerms] = useState(false);
+  const [termsError, setTermsError] = useState("");
   const [elapsedTime, setElapsedTime] = useState(0);
   const [recordingError, setRecordingError] = useState("");
   const [lectureId, setLectureId] = useState<string | null>(null);
@@ -1137,7 +1139,8 @@ export function LiveLecture() {
   async function analyzePendingTerms() {
   if (lectureMode !== "terms") return;
 
-  const transcriptChunk = pendingTermsTextRef.current.trim();
+  const pending = takePendingTranscript(pendingTermsTextRef.current);
+  const transcriptChunk = pending.chunk;
 
   if (
     !transcriptChunk ||
@@ -1149,12 +1152,14 @@ export function LiveLecture() {
 
     const sessionId = recordingSessionRef.current;
 
-    pendingTermsTextRef.current = "";
+    pendingTermsTextRef.current = pending.remaining;
     isAnalyzingTermsRef.current = true;
     setIsAnalyzingTerms(true);
 
+    let completed = false;
+    setTermsError("");
     try {
-      const result = await analyzeLectureTerms({
+      const result = await continueAfterPause(() => analyzeLectureTerms({
         data: {
           transcript: transcriptChunk,
           lectureLanguage: lectureLanguageRef.current,
@@ -1165,25 +1170,11 @@ export function LiveLecture() {
             (term) => term.term,
           ),
         },
-      });
+      }), { label: "Academic terms from your recording" });
 
-      // If the user paused while Gemini was analyzing, keep the
-      // transcript chunk for the next analysis after Resume.
-      if (
-        pausedRef.current ||
-        sessionId !== recordingSessionRef.current
-      ) {
-        if (sessionId === recordingSessionRef.current) {
-          pendingTermsTextRef.current = [
-            transcriptChunk,
-            pendingTermsTextRef.current,
-          ]
-            .filter(Boolean)
-            .join(" ");
-        }
-
-        return;
-      }
+      // Keep completed analysis even when recording is paused or stopped.
+      if (sessionId !== recordingSessionRef.current) return;
+      completed = true;
 
       setAcademicTerms((previous) => {
         const existing = new Set(
@@ -1204,6 +1195,7 @@ export function LiveLecture() {
       console.error("Academic terms analysis failed:", error);
 
       if (sessionId === recordingSessionRef.current) {
+        setTermsError(`${error instanceof Error ? error.message : "Term analysis could not finish."} Pending transcript is kept. Retry pending terms before saving.`);
         pendingTermsTextRef.current = [
           transcriptChunk,
           pendingTermsTextRef.current,
@@ -1214,6 +1206,8 @@ export function LiveLecture() {
     } finally {
       isAnalyzingTermsRef.current = false;
       setIsAnalyzingTerms(false);
+      // Drain final segments arriving during a request, even after Stop.
+      if (completed && sessionId === recordingSessionRef.current && !pausedRef.current && pendingTermsTextRef.current.trim()) void analyzePendingTerms();
     }
   }
 
@@ -1417,6 +1411,7 @@ export function LiveLecture() {
       setIsPaused(false);
       setLectureId(null);
       pendingTermsTextRef.current = "";
+      setTermsError("");
       setConnectionStatus("connecting");
 
       const socket = await openLectureSocket(sessionId);
@@ -1677,6 +1672,7 @@ export function LiveLecture() {
   if (
     !isRecording ||
     isPaused ||
+    Boolean(termsError) ||
     lectureMode !== "terms"
   ) {
     return;
@@ -1687,7 +1683,7 @@ export function LiveLecture() {
   }, 5000);
 
   return () => clearInterval(interval);
-}, [isRecording, isPaused, lectureMode]);
+}, [isRecording, isPaused, lectureMode, termsError]);
 
   useEffect(() => {
     const container = transcriptScrollRef.current;
@@ -1876,7 +1872,7 @@ export function LiveLecture() {
           />
 
           <div className="flex flex-wrap gap-3 mt-6">
-            <Button onClick={startRecording} disabled={isRecording}>
+            <Button onClick={startRecording} disabled={isRecording || isAnalyzingTerms || Boolean(termsError)}>
               <Circle />
               Start Recording
             </Button>
@@ -1908,7 +1904,7 @@ export function LiveLecture() {
               disabled={
   isRecording ||
   isSaving ||
-  (lectureMode === "terms" && isAnalyzingTerms) ||
+  (lectureMode === "terms" && (isAnalyzingTerms || Boolean(termsError))) ||
   !transcript.trim()
 }
             >
@@ -1927,6 +1923,7 @@ export function LiveLecture() {
             </p>
           )}
 
+          {termsError && <div className="mt-4" role="alert"><p className="text-sm text-destructive">{termsError}</p><Button variant="outline" disabled={isAnalyzingTerms || isPaused} onClick={() => void analyzePendingTerms()}><RefreshCw size={16} />Retry pending terms</Button></div>}
           {recordingError && (
             <p className="text-sm text-destructive mt-4" role="alert">
               {recordingError}
@@ -2304,8 +2301,7 @@ export function LectureDetail({ id }: { id: string }) {
         pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       };
 
-      // A scanned PDF is read by Gemini. On a short limit the file is sent again after a pause instead of being listed as failed.
-await continueAfterPause(async () => {
+      // Upload once; a temporary Gemini limit repeats only processing of this stored object.
 const storagePath = newPath();
 const { error: uploadError } = await supabase.storage
         .from("lecture-presentations")
@@ -2318,6 +2314,7 @@ const { error: uploadError } = await supabase.storage
         throw uploadError;
       }
 
+      await continueAfterPause(async () => {
       await processLecturePresentation({
         data: {
           lectureId: id,

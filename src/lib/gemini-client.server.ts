@@ -6,6 +6,7 @@ import {
   MAX_PRIMARY_ATTEMPTS,
   PRIMARY_GEMINI_MODEL,
   aiFailureMessage,
+  aiErrorMessage,
   canUseFallbackModel,
   classifyGeminiFailure,
   isTemporaryFailure,
@@ -35,7 +36,7 @@ export class GeminiRequestError extends Error {
   /** How long Google asked us to wait, when it said so; lets the caller pause and continue instead of failing. */
   retryAfterMs: number | null;
   constructor(kind: AiFailureKind, retryAfterMs: number | null = null) {
-    super(aiFailureMessage(kind));
+    super(aiErrorMessage(kind, retryAfterMs));
     this.name = "GeminiRequestError";
     this.kind = kind;
     this.retryAfterMs = retryAfterMs;

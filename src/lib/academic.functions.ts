@@ -388,7 +388,7 @@ export const getUnderstandingAnalysis = createServerFn({ method: "POST" })
     const signature = sourceSignature(JSON.stringify(computed.map((item) => [item.name, item.attempts, item.correct, item.relatedTerms])));
     if (!data.refresh && cached.data?.source_signature === signature) {
       const saved = understandingAnalysisSchema.safeParse(cached.data.analysis);
-      if (saved.success) return { analysis: saved.data, reused: true };
+      if (saved.success && (saved.data.aiGenerated || !computed.some((item) => item.status !== "untested"))) return { analysis: saved.data, reused: true };
     }
 
     const tested = computed.filter((item) => item.status !== "untested");
@@ -427,6 +427,7 @@ Return JSON only: {"overview":"...","topics":[{"name":"exact topic name","explan
         aiGenerated = true;
       } catch (error) {
         console.error("Understanding advice failed:", error instanceof Error ? error.message : "unknown error");
+        throw error;
       }
     }
 
@@ -752,7 +753,7 @@ export const getSlideConnection = createServerFn({ method: "POST" })
         .from("slide_connections").select("slides")
         .eq("user_id", context.userId).eq("presentation_id", data.presentationId).eq("lecture_id", data.lectureId).maybeSingle();
       const parsed = z.array(slideMatchSchema).safeParse(saved?.slides);
-      if (parsed.success && parsed.data.length > 0) return { ...base, slides: parsed.data, problem: null, reused: true };
+      if (parsed.success && parsed.data.length > 0 && !parsed.data.some((slide) => slide.confidence === "low")) return { ...base, slides: parsed.data, problem: null, reused: true };
     }
 
     const slides = matchSlidesToTranscript(presentation.data.extracted_text, lecture.transcript, lecture.duration);
@@ -781,6 +782,7 @@ Return JSON only: {"matches":[{"slideNumber":1,"segmentIndex":0}]}`,
         }
       } catch (error) {
         console.error("Slide match refinement failed:", error instanceof Error ? error.message : "unknown error");
+        throw error;
       }
     }
 

@@ -75,3 +75,11 @@
 - [x] Pause-and-continue beyond exam analysis: exam visual questions and photo checks (only the missing visuals are asked for again), notes, Lecture Practice, Concept Map, Assignment Decoder, Lecture Recovery, calendar dates, term explanations, Regenerate visual and scanned PDF uploads; shared notice with a countdown; photo checks spaced out and stopped at the first limit.
 - [ ] Not paused on purpose: live term analysis during a recording (the next chunk retries by itself), and the optional AI wording in Understanding Gaps and Slide Connections (they keep their non-AI result when Gemini is limited).
 - [ ] A paused request cannot use Google's exact wait time outside exams (errors reach the screen as text), so it waits about 20, 30, then 45 seconds.
+
+## Final beta reliability pass
+- [ ] Carry Google retry delays through every screen and preserve fallback waits.
+- [ ] Retry scanned PDF processing from the stored upload.
+- [ ] Keep completed exam visuals and offer Continue missing visuals.
+- [ ] Preserve live terms and retry pending transcript analysis.
+- [ ] Pause Understanding Gaps and Slide Connections; never cache a failed AI result.
+- [ ] Audit Gemini callers, run tests and distinguish simulated from real-key verification.

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import {
   Mic,
+  RefreshCw,
   BookOpen,
   Clock,
   ArrowRight,
@@ -1176,21 +1177,12 @@ export function LiveLecture() {
       if (sessionId !== recordingSessionRef.current) return;
       completed = true;
 
-      setAcademicTerms((previous) => {
-        const existing = new Set(
-          previous.map((term) => term.term.toLowerCase()),
-        );
-
-        const newTerms = result.terms.filter(
-          (term) => !existing.has(term.term.toLowerCase()),
-        );
-
-        const updatedTerms = [...previous, ...newTerms];
-
-        academicTermsRef.current = updatedTerms;
-
-        return updatedTerms;
-      });
+      const existing = new Set(academicTermsRef.current.map((term) => term.term.toLowerCase()));
+      const newTerms = result.terms.filter((term) => !existing.has(term.term.toLowerCase()));
+      const updatedTerms = [...academicTermsRef.current, ...newTerms];
+      // Update the ref before draining: React may defer state updates until after the next request.
+      academicTermsRef.current = updatedTerms;
+      setAcademicTerms(updatedTerms);
     } catch (error) {
       console.error("Academic terms analysis failed:", error);
 

@@ -2345,7 +2345,7 @@ Return JSON only: {"questions":[{"type":"multiple_choice","question":"...","opti
 
     let questions = textQuestions.slice(0, data.questionCount);
     let visualNotice: string | null = null;
-    let visualRetry: { blueprint: typeof studyBlueprint; lectureLanguage: string; count: number; waitMs: number | null; pendingQuestions?: Record<string, unknown>[] } | null = null;
+    let visualRetry: { blueprint: typeof studyBlueprint; lectureLanguage: string; count: number; waitMs: number | null; pendingQuestionsJson?: string } | null = null;
 
     if (data.includeVisuals || resume) {
       const visualCount = resume ? resume.count : visualQuestionTarget(data.questionCount);
@@ -2354,9 +2354,11 @@ Return JSON only: {"questions":[{"type":"multiple_choice","question":"...","opti
       const existingQuestions = resume ? resume.avoid : questions.map((question) => question.question).slice(0, 20);
 
       try {
-        if (resume?.pendingQuestions?.length) {
+        if (resume?.pendingQuestionsJson) {
           const { resolveQuestionImages } = await import("@/lib/visual-images.server");
-          const list = structuredClone(resume.pendingQuestions);
+          const decoded: unknown = JSON.parse(resume.pendingQuestionsJson);
+          if (!Array.isArray(decoded) || decoded.length > 4) throw new Error("Invalid pending photo questions.");
+          const list: unknown[] = decoded;
           const photos = await resolveQuestionImages({ supabase: context.supabase, userId: context.userId }, list);
           photosDeferred = photos.deferred;
           photoWaitMs = photos.waitMs;
@@ -2391,13 +2393,13 @@ Return JSON only: {"questions":[{"type":"${data.questionTypes[0]}","question":".
 
       // A short limit is not "visuals failed": the screen pauses and asks only for the missing visual questions.
       const missing = visualCount - Math.min(visualCount, visualQuestions.length);
-      if (missing > 0) {
+      if (missing > 0 && ((!visualNotice && !photoFailureMessage) || limited || photosDeferred > 0)) {
         visualRetry = {
           blueprint: studyBlueprint,
           lectureLanguage: detectedSourceLanguage,
           count: missing,
           waitMs: limited ? limited.retryAfterMs : photoWaitMs,
-          ...(pendingPhotoQuestions.length ? { pendingQuestions: pendingPhotoQuestions.slice(0, 4) } : {}),
+          ...(pendingPhotoQuestions.length ? { pendingQuestionsJson: JSON.stringify(pendingPhotoQuestions.slice(0, 4)) } : {}),
         };
       }
 
@@ -2413,7 +2415,7 @@ Return JSON only: {"questions":[{"type":"${data.questionTypes[0]}","question":".
       if (missing > 0 && (visualNotice || photoFailureMessage)) {
         visualNotice = visualNotice ?? photoFailureMessage;
       }
-      if (visualQuestions.length === 0 && !visualRetry) {
+      if (visualQuestions.length === 0 && !visualRetry && !visualNotice) {
         visualNotice =
           "Visual questions could not be created reliably this time, so this exam contains text questions only. You can generate again to retry visuals.";
       }

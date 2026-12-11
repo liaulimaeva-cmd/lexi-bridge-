@@ -56,7 +56,9 @@ describe("photo checks under a Gemini limit", () => {
     const outcome = await resolveQuestionImages(context, questions);
     // One check met the limit; no further photo was sent for either question.
     expect(mocks.ask).toHaveBeenCalledTimes(1);
-    expect(outcome).toEqual({ deferred: 2, waitMs: 17_000 });
+    expect(outcome).toMatchObject({ deferred: 2, waitMs: 17_000 });
+    expect(outcome.pendingQuestions.map((item) => item["question"])).toEqual(["Which structure is shown? 1", "Which structure is shown? 2"]);
+    expect(outcome.pendingQuestions.map((item) => item["visual"])).toEqual([request, request]);
     // No photo was accepted without a check.
     expect(questions.map((question) => question.visual.kind)).toEqual(["rejected", "rejected"]);
   });

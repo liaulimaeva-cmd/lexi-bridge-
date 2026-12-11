@@ -1,6 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveLecture } from "@/components/lexi/lectures";
+import { aiErrorMessage } from "@/lib/ai-errors";
+import { resetAiPause } from "@/lib/ai-pause";
+import { takePendingTranscript } from "@/lib/live-lecture";
 
 type Handler = (payload?: unknown) => void;
 class FakeSocket {
@@ -48,6 +51,7 @@ class FakeRecorder {
 }
 
 beforeEach(() => {
+  resetAiPause();
   sockets.length = 0;
   mocks.analyse.mockReset().mockResolvedValue({ terms: [] });
   mocks.token.mockResolvedValue({ success: true, token: "temporary" });
@@ -110,20 +114,53 @@ describe("Live Lecture pause and resume", () => {
 
 
 describe("completed recording analysis", () => {
+  it("keeps both transcript segments through a temporary limit and drains the final pending segment after Stop", async () => {
+    mocks.analyse.mockRejectedValueOnce(new Error(aiErrorMessage("rate_limited", 2000)))
+      .mockResolvedValueOnce({ terms: [{ term: "Demand", translation: "수요", definition: "Buying interest", context: "Demand changes prices" }] })
+      .mockResolvedValueOnce({ terms: [{ term: "Supply", translation: "공급", definition: "Selling interest", context: "Supply also matters" }] });
+    vi.useFakeTimers();
+    render(<LiveLecture />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Start Recording" })); });
+    act(() => sockets[0]?.final("Demand changes prices."));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(mocks.analyse).toHaveBeenCalledTimes(1);
+    act(() => sockets[0]?.final("Supply also matters."));
+    fireEvent.click(screen.getByRole("button", { name: "Stop" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(8000); });
+    expect(mocks.analyse).toHaveBeenCalledTimes(3);
+    expect(mocks.analyse.mock.calls[0]?.[0]).toMatchObject({ data: { transcript: "Demand changes prices." } });
+    expect(mocks.analyse.mock.calls[1]?.[0]).toMatchObject({ data: { transcript: "Demand changes prices." } });
+    expect(mocks.analyse.mock.calls[2]?.[0]).toMatchObject({ data: { transcript: "Supply also matters.", existingTerms: ["Demand"] } });
+    expect(screen.getByRole("heading", { name: "Demand" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Supply" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Lecture" })).toBeEnabled();
+  });
+  it("splits a long pending recording without losing text", () => {
+    const text = Array.from({ length: 2500 }, () => "Demand shifts").join(" ");
+    const chunks: string[] = [];
+    let remaining = text;
+    while (remaining) {
+      const next = takePendingTranscript(remaining);
+      expect(next.chunk.length).toBeLessThanOrEqual(10000);
+      chunks.push(next.chunk);
+      remaining = next.remaining;
+    }
+    expect(chunks.length).toBeGreaterThan(1);
+    expect(chunks.join(" ")).toBe(text);
+  });
   it("keeps a result that finishes while paused instead of analysing the segment again", async () => {
     let finish: (value: unknown) => void = () => undefined;
     mocks.analyse.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
-    render(<LiveLecture />);
-    fireEvent.click(screen.getByRole("button", { name: "Start Recording" }));
-    await screen.findByRole("button", { name: "Pause" });
-    act(() => sockets[0]?.final("Equilibrium is where supply meets demand."));
     vi.useFakeTimers();
+    render(<LiveLecture />);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Start Recording" })); });
+    act(() => sockets[0]?.final("Equilibrium is where supply meets demand."));
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(mocks.analyse).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Pause" }));
     await act(async () => { finish({ terms: [{ term: "Equilibrium", translation: "균형", definition: "Supply equals demand", example: "Market equilibrium" }] }); });
     expect(screen.getByRole("heading", { name: "Equilibrium" })).toBeInTheDocument();
-    expect(screen.getByText("Equilibrium is where supply meets demand.")).toBeInTheDocument();
+    expect(screen.getByText(/is where supply meets demand/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Resume" }));
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(mocks.analyse).toHaveBeenCalledTimes(1);

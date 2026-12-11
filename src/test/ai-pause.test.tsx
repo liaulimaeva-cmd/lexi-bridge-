@@ -210,13 +210,13 @@ describe("final reliability preservation", () => {
 
   it("keeps completed questions and pending photo checks across a later continuation", async () => {
     const completed = [text(1), visual(1)];
-    const pendingQuestions = [{ question: "Inspect this plant", visual: { kind: "image_request", query: "plant" } }];
-    const first = await completeExamVisuals({ questions: completed, retry: { ...retry(1), pendingQuestions }, ask: vi.fn().mockResolvedValue({ questions: [], visualRetry: { ...retry(1), pendingQuestions } }), add: appendMissingVisualQuestions, maxRounds: 1, ...clock() });
+    const pendingQuestionsJson = JSON.stringify([{ question: "Inspect this plant", visual: { kind: "image_request", query: "plant" } }]);
+    const first = await completeExamVisuals({ questions: completed, retry: { ...retry(1), pendingQuestionsJson }, ask: vi.fn().mockResolvedValue({ questions: [], visualRetry: { ...retry(1), pendingQuestionsJson } }), add: appendMissingVisualQuestions, maxRounds: 1, ...clock() });
     expect(first.questions[1]).toBe(completed[1]);
-    expect(first.retry?.pendingQuestions).toEqual(pendingQuestions);
+    expect(first.retry?.pendingQuestionsJson).toBe(pendingQuestionsJson);
     const ask = vi.fn().mockResolvedValue({ questions: [visual(2)], visualRetry: null });
     const later = await completeExamVisuals({ questions: first.questions, retry: first.retry, ask, add: appendMissingVisualQuestions, ...clock() });
-    expect(ask.mock.calls[0]?.[0]).toMatchObject({ pendingQuestions, count: 1, avoid: ["Text 1", "Visual 1"] });
+    expect(ask.mock.calls[0]?.[0]).toMatchObject({ pendingQuestionsJson, count: 1, avoid: ["Text 1", "Visual 1"] });
     expect(later.questions.map((q) => q.question)).toEqual(["Text 1", "Visual 1", "Visual 2"]);
     expect(later.questions[0]).toBe(completed[0]);
     expect(later.questions[1]).toBe(completed[1]);

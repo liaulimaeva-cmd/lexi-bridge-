@@ -200,7 +200,7 @@ export const visualResumeSchema = z.object({
   lectureLanguage: z.string().max(40),
   count: z.number().int().min(1).max(4),
   avoid: z.array(z.string().max(1000)).max(40),
-  pendingQuestions: z.array(z.record(z.string(), z.unknown())).max(4).optional(),
+  pendingQuestionsJson: z.string().max(200_000).optional(),
 });
 export type VisualResume = z.infer<typeof visualResumeSchema>;
 

@@ -27,6 +27,39 @@ async function startExam(timed: boolean) {
 }
 
 describe("exam submission flow", () => {
+  it("continues missing visuals later without rewriting answered questions or restarting the deadline", async () => {
+    const original = { type: "multiple_choice", question: "Which sample is larger?", options: ["A", "B", "C", "D"], correctAnswer: "B", explanation: "B is larger.", visual: { kind: "bar", title: "Sample counts", labels: ["A", "B"], values: [12, 30] } };
+    const pending = { blueprint: { vocabulary: [], grammar: [], learningPriorities: [] }, lectureLanguage: "English", count: 1, waitMs: 180000 };
+    mocks.generate.mockResolvedValueOnce({ questions: [original], visualRetry: pending, lectureIds: [], courseId: null, examLanguage: "English" });
+    mocks.generate.mockResolvedValueOnce({ questions: [{ ...original, question: "Which share is smaller?", visual: { kind: "pie", title: "New shares", labels: ["A", "B"], values: [12, 30] } }], visualRetry: null });
+    mocks.save.mockResolvedValue({ session: { id: "saved-exam" } });
+    render(<ExamPreparation />);
+    await screen.findByLabelText("3. Based on Topic");
+    fireEvent.change(screen.getByLabelText("3. Based on Topic"), { target: { value: "Comparing samples" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Timed$/ }));
+    fireEvent.change(screen.getByLabelText("Duration (minutes)"), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Generate Mock Exam" }));
+    await screen.findByText("Which sample is larger?");
+    fireEvent.click(screen.getByRole("button", { name: "○ B" }));
+    const before = screen.getByRole("timer").textContent;
+    vi.useFakeTimers();
+    fireEvent.click(screen.getByRole("button", { name: "Continue missing visuals (1)" }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(screen.getByText("Which share is smaller?")).toBeInTheDocument();
+    expect(screen.getByText("Which sample is larger?")).toBeInTheDocument();
+    expect(mocks.generate).toHaveBeenCalledTimes(2);
+    expect(mocks.generate.mock.calls[1]?.[0]).toMatchObject({ data: { visualsOnly: { count: 1, avoid: [original.question] } } });
+    expect(before).toBe("Time remaining1:00");
+    expect(screen.getByRole("timer").textContent).toBe("Time remaining0:57");
+    vi.useRealTimers();
+    fireEvent.click(screen.getByRole("button", { name: "○ B" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit Exam" }));
+    await waitFor(() => expect(mocks.save).toHaveBeenCalledTimes(1));
+    const saved = mocks.save.mock.calls[0]?.[0] as { data: { questions: unknown[]; answers: { answer: string }[] } };
+    expect(saved.data.questions[0]).toMatchObject(original);
+    expect(saved.data.answers[0]?.answer).toBe("B");
+    expect(saved.data.questions).toHaveLength(2);
+  });
   it("automatically finishes a timed exam, including unanswered questions, and saves the result", async () => {
     await startExam(true);
     expect(screen.getByRole("timer")).toHaveTextContent("1:00");

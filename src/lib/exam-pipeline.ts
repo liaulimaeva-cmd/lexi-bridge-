@@ -102,7 +102,7 @@ export async function retryWhenLimited<T>(
   }
 }
 
-export type VisualRetry<B = unknown> = { blueprint: B; lectureLanguage: string; count: number; waitMs: number | null; pendingQuestions?: Record<string, unknown>[] };
+export type VisualRetry<B = unknown> = { blueprint: B; lectureLanguage: string; count: number; waitMs: number | null; pendingQuestionsJson?: string };
 export const MAX_VISUAL_ROUNDS = 2;
 
 /**
@@ -115,7 +115,7 @@ export async function completeExamVisuals<Q extends { question: string }, B>({
 }: Timing & {
   questions: Q[];
   retry: VisualRetry<B> | null | undefined;
-  ask: (resume: { blueprint: B; lectureLanguage: string; count: number; avoid: string[]; pendingQuestions?: Record<string, unknown>[] }) => Promise<{ questions: Q[]; visualRetry?: VisualRetry<B> | null; visualNotice?: string | null }>;
+  ask: (resume: { blueprint: B; lectureLanguage: string; count: number; avoid: string[]; pendingQuestionsJson?: string }) => Promise<{ questions: Q[]; visualRetry?: VisualRetry<B> | null; visualNotice?: string | null }>;
   add: (questions: Q[], extra: Q[]) => Q[];
   onWait?: (until: number | null) => void;
   maxRounds?: number;
@@ -129,12 +129,13 @@ export async function completeExamVisuals<Q extends { question: string }, B>({
     onWait?.(now() + wait);
     await sleep(wait);
     onWait?.(null);
+    const active = pending;
     try {
       const more = await ask({
         blueprint: pending.blueprint,
         lectureLanguage: pending.lectureLanguage,
         count: pending.count,
-        ...(pending.pendingQuestions?.length ? { pendingQuestions: pending.pendingQuestions } : {}),
+        ...(pending.pendingQuestionsJson ? { pendingQuestionsJson: pending.pendingQuestionsJson } : {}),
         avoid: current.map((question) => question.question.slice(0, 1000)).slice(0, 40),
       });
       current = add(current, more.questions);
@@ -144,7 +145,7 @@ export async function completeExamVisuals<Q extends { question: string }, B>({
       // Still limited: wait once more. Anything else ends the visual step; the exam itself is kept.
       notice = error instanceof Error ? error.message : "Could not finish the missing visuals. Your completed questions are kept.";
       if (!isShortLimit(error instanceof Error ? error.message : "")) break;
-      pending = { ...pending, waitMs: aiRetryAfterMs(error) };
+      pending = { ...active, waitMs: aiRetryAfterMs(error) };
     }
   }
   return { questions: current, missing: pending?.count ?? 0, notice, retry: pending };

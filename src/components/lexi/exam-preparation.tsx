@@ -309,6 +309,7 @@ export function ExamPreparation() {
     retry: NonNullable<Awaited<ReturnType<typeof generateMockExam>>["visualRetry"]>;
   } | null>(null);
   const [continuingVisuals, setContinuingVisuals] = useState(false);
+  const visualRun = useRef(0);
   const [sourceNotices, setSourceNotices] = useState<string[]>([]);
   const [coverageNote, setCoverageNote] = useState("");
   const [buildProgress, setBuildProgress] = useState<PipelineProgress | null>(null);
@@ -575,6 +576,7 @@ export function ExamPreparation() {
   const answeredCount = answers.filter((answer) => answer?.trim()).length;
 
   function resetExam() {
+    visualRun.current += 1;
     setDeadline(null); setRemainingSeconds(null); setTimeExpired(false); expiryHandled.current = false;
     setVisualNotice("");
     setVisualContinuation(null);
@@ -770,9 +772,7 @@ const { error: uploadError } = await supabase.storage
       result.questions = visuals.questions;
       setVisualContinuation(visuals.retry ? { request: examRequest, retry: visuals.retry } : null);
       if (visuals.missing > 0) {
-        result.visualNotice = visuals.questions.some((question) => question.visual)
-          ? `Gemini kept limiting requests, so ${visuals.missing} visual question${visuals.missing === 1 ? "" : "s"} could not be added. The rest of the exam is complete.`
-          : "Gemini kept limiting requests, so this exam contains text questions only. Continue missing visuals when you are ready.";
+        result.visualNotice = `${visuals.missing} visual question${visuals.missing === 1 ? "" : "s"} remain unfinished. Completed questions are preserved. Continue missing visuals to retry. ${visuals.notice ?? result.visualNotice ?? ""}`;
       } else if (visuals.notice && !visuals.questions.some((question) => question.visual)) {
         result.visualNotice = visuals.notice;
       }
@@ -832,6 +832,7 @@ const { error: uploadError } = await supabase.storage
 
   async function continueMissingVisuals() {
     if (!visualContinuation || continuingVisuals || submitted) return;
+    const run = ++visualRun.current;
     setContinuingVisuals(true);
     try {
       const result = await completeExamVisuals({
@@ -840,6 +841,7 @@ const { error: uploadError } = await supabase.storage
         ask: (visualsOnly) => generateMockExam({ data: { ...visualContinuation.request, visualsOnly } }),
         add: appendMissingVisualQuestions,
       });
+      if (run !== visualRun.current) return;
       const added = result.questions.length - questions.length;
       setQuestions(result.questions);
       setAnswers((current) => [...current, ...new Array<string>(added).fill("")]);
@@ -892,6 +894,7 @@ const { error: uploadError } = await supabase.storage
 
     setError("");
     setSubmitted(true);
+    visualRun.current += 1;
     if (expired) setTimeExpired(true);
     await saveCompletedExam(questions.map((_, index) => answers[index] ?? ""));
   }

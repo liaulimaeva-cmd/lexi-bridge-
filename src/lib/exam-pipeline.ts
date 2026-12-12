@@ -138,9 +138,18 @@ export async function completeExamVisuals<Q extends { question: string }, B>({
         ...(pending.pendingQuestionsJson ? { pendingQuestionsJson: pending.pendingQuestionsJson } : {}),
         avoid: current.map((question) => question.question.slice(0, 1000)).slice(0, 40),
       });
-      current = add(current, more.questions);
-      pending = more.visualRetry ?? null;
+      const seen = new Set(current.map((item) => item.question.toLocaleLowerCase()));
+      const fresh = more.questions.filter((item) => {
+        const name = item.question.toLocaleLowerCase();
+        if (seen.has(name)) return false;
+        seen.add(name);
+        return true;
+      });
+      current = add(current, fresh);
+      const missing = Math.max(0, active.count - fresh.length);
+      pending = more.visualRetry ?? (missing ? { blueprint: active.blueprint, lectureLanguage: active.lectureLanguage, count: missing, waitMs: null } : null);
       notice = more.visualNotice ?? null;
+      if (notice && !isShortLimit(notice) && stopsWholeRun(notice)) break;
     } catch (error) {
       // Still limited: wait once more. Anything else ends the visual step; the exam itself is kept.
       notice = error instanceof Error ? error.message : "Could not finish the missing visuals. Your completed questions are kept.";

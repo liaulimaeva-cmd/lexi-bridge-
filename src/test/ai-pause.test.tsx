@@ -176,6 +176,13 @@ describe("how long a rate-limited key rests", () => {
 
 
 describe("final reliability preservation", () => {
+  it("does not count a duplicate completed visual as a newly completed missing question", async () => {
+    const completed = [text(1), visual(1)];
+    const result = await completeExamVisuals({ questions: completed, retry: retry(1), ask: vi.fn().mockResolvedValue({ questions: [visual(1)], visualRetry: null }), add: appendMissingVisualQuestions, maxRounds: 1, ...clock() });
+    expect(result.questions).toEqual(completed);
+    expect(result.missing).toBe(1);
+    expect(result.retry?.count).toBe(1);
+  });
   it("honours Google's RetryInfo after the error crosses RPC as text", async () => {
     const delay = parseRetryAfterMs(null, '{"retryDelay":"7.5s"}');
     const error = new Error(aiErrorMessage("rate_limited", delay));

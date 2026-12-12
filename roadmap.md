@@ -73,13 +73,16 @@
 - [ ] "Continue" from the question-writing stage without repeating it, and ask before generating when selected files were left out.
 - [ ] Confirm against a real limited key that Google's answer matches the format the detection expects (server log now records the limit type).
 - [x] Pause-and-continue beyond exam analysis: exam visual questions and photo checks (only the missing visuals are asked for again), notes, Lecture Practice, Concept Map, Assignment Decoder, Lecture Recovery, calendar dates, term explanations, Regenerate visual and scanned PDF uploads; shared notice with a countdown; photo checks spaced out and stopped at the first limit.
-- [ ] Not paused on purpose: live term analysis during a recording (the next chunk retries by itself), and the optional AI wording in Understanding Gaps and Slide Connections (they keep their non-AI result when Gemini is limited).
-- [ ] A paused request cannot use Google's exact wait time outside exams (errors reach the screen as text), so it waits about 20, 30, then 45 seconds.
+- [x] Live terms, Understanding Gaps and Slide Connections now pause and continue; pending transcript is retained and failed AI results are not cached as completed analyses.
+- [x] Google retry delays now survive text-only errors; fallback waits are used only when Google supplies no delay.
 
 ## Final beta reliability pass
-- [ ] Carry Google retry delays through every screen and preserve fallback waits.
-- [ ] Retry scanned PDF processing from the stored upload.
-- [ ] Keep completed exam visuals and offer Continue missing visuals.
-- [ ] Preserve live terms and retry pending transcript analysis.
-- [ ] Pause Understanding Gaps and Slide Connections; never cache a failed AI result.
-- [ ] Audit Gemini callers, run tests and distinguish simulated from real-key verification.
+- [x] Carry Google retry delays through every screen and preserve fallback waits.
+- [x] Retry scanned PDF processing from the stored upload.
+- [x] Keep completed exam visuals and offer Continue missing visuals.
+- [x] Preserve live terms and retry pending transcript analysis.
+- [x] Pause Understanding Gaps and Slide Connections; never cache a failed AI result.
+- [x] Audit Gemini callers, run tests and distinguish simulated from real-key verification.
+
+- [ ] Real-key beta verification: RPM/TPM recovery, scanned PDFs, missing visuals, recording terms, Understanding Gaps and Slide Connections. Blocked: Lovable cannot mint a student session for this user-managed Supabase project; no authorised real-key session is available.
+- Scope closed: no further reliability additions unless beta testing reveals a critical issue.

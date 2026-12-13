@@ -27,7 +27,9 @@ import {
   type DictionarySource,
   type UnderstandingTopic,
 } from "@/lib/academic-tools";
-import { askAcademicGemini, base64ToBytes, extractDocxText } from "@/lib/academic-ai.server";
+import { askAcademicGemini, askAcademicGeminiChat, base64ToBytes, extractDocxText } from "@/lib/academic-ai.server";
+import { LEXI_LIMITS, askLexiSchema, buildLexiSystem, toLexiTurns } from "@/lib/ask-lexi";
+import { isNativeLanguage } from "@/lib/languages";
 import {
   diagramVisualSchema, imageRequestInstructions, imageRequestSchema, noVisualSchema, validatedVisual,
   visualGenerationInstructions, type EducationalVisual,
@@ -849,4 +851,28 @@ Return JSON only: {"visual":{...}}`,
       return { visual: image as EducationalVisual, message: "" };
     }
     return { visual: visual as EducationalVisual, message: "" };
+  });
+
+// ---------------------------------------------------------------------------
+// Ask Lexi: the single entry point for every tutor message, from any screen.
+// Usage is returned per message so metering can be added here later without touching the screens.
+// ---------------------------------------------------------------------------
+export const askLexi = createServerFn({ method: "POST" })
+  .middleware([...auth])
+  .inputValidator((data: unknown) => askLexiSchema.parse(data))
+  .handler(async ({ data, context }) => {
+    // The language saved in the student's profile wins; the screen's choice is used only when none is saved.
+    const profile = await context.supabase.from("profiles").select("native_language").eq("id", context.userId).maybeSingle();
+    const saved = profile.data?.native_language;
+    const language = saved && isNativeLanguage(saved) ? saved : data.language;
+    const turns = toLexiTurns(data.messages);
+    if (turns.length === 0) throw new Error("Write a question for Lexi first.");
+    const reply = await askAcademicGeminiChat({
+      supabase: context.supabase,
+      userId: context.userId,
+      system: buildLexiSystem(data, language),
+      turns,
+      maxOutputTokens: LEXI_LIMITS.answerTokens,
+    });
+    return { answer: reply.text, language, usage: reply.usage };
   });

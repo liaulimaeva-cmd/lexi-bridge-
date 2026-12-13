@@ -38,7 +38,7 @@ import {
 import { CustomLearningInputs } from "./custom-learning-inputs";
 import { EducationalVisual } from "./educational-visual";
 import { QuestionVisual } from "./question-visual";
-import { addVisualQuestions, appendMissingVisualQuestions, replaceQuestionVisual } from "@/lib/exam-questions";
+import { addVisualQuestions, appendMissingVisualQuestions, appendNewQuestions, replaceQuestionVisual } from "@/lib/exam-questions";
 import { examDeadline, remainingExamSeconds, examExpired, type ExampleImage, type EducationalVisual as Visual } from "@/lib/learning-tools";
 import type { Json } from "@/integrations/supabase/types";
 import { groupPresentationsByCourse } from "@/lib/academic-tools";
@@ -263,6 +263,11 @@ function getQuestionAnswerLabel(question: Question, answer: string) {
     : answer || "No answer";
 }
 
+function shortNotice(have: number, requested: number, reason: string | null): string {
+  const missing = requested - have;
+  return `This exam has ${have} of the ${requested} questions you asked for. ${reason ? `${reason} ` : "Gemini did not write enough usable questions this time. "}The ${have} finished question${have === 1 ? " is" : "s are"} kept — choose "Continue generating" to add the remaining ${missing}.`;
+}
+
 export function ExamPreparation() {
   const presentationFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -310,6 +315,15 @@ export function ExamPreparation() {
   } | null>(null);
   const [continuingVisuals, setContinuingVisuals] = useState(false);
   const visualRun = useRef(0);
+  // Set when Gemini could not reach the chosen number of questions; the finished ones are kept.
+  const [questionContinuation, setQuestionContinuation] = useState<{
+    request: Parameters<typeof generateMockExam>[0]["data"];
+    retry: NonNullable<Awaited<ReturnType<typeof generateMockExam>>["questionRetry"]>;
+    requested: number;
+  } | null>(null);
+  const [questionNotice, setQuestionNotice] = useState("");
+  const [continuingQuestions, setContinuingQuestions] = useState(false);
+  const questionRun = useRef(0);
   const [sourceNotices, setSourceNotices] = useState<string[]>([]);
   const [coverageNote, setCoverageNote] = useState("");
   const [buildProgress, setBuildProgress] = useState<PipelineProgress | null>(null);
@@ -577,6 +591,9 @@ export function ExamPreparation() {
 
   function resetExam() {
     visualRun.current += 1;
+    questionRun.current += 1;
+    setQuestionContinuation(null);
+    setQuestionNotice("");
     setDeadline(null); setRemainingSeconds(null); setTimeExpired(false); expiryHandled.current = false;
     setVisualNotice("");
     setVisualContinuation(null);
@@ -771,6 +788,15 @@ const { error: uploadError } = await supabase.storage
       });
       result.questions = visuals.questions;
       setVisualContinuation(visuals.retry ? { request: examRequest, retry: visuals.retry } : null);
+      // Never present a short exam as complete: say how many are missing and offer to write only those.
+      const shortBy = Math.max(0, questionCount - result.questions.length);
+      if (shortBy > 0 && result.questionRetry) {
+        setQuestionContinuation({ request: examRequest, retry: { ...result.questionRetry, count: shortBy }, requested: questionCount });
+        setQuestionNotice(shortNotice(result.questions.length, questionCount, result.questionRetry.reason));
+      } else {
+        setQuestionContinuation(null);
+        setQuestionNotice("");
+      }
       if (visuals.missing > 0) {
         result.visualNotice = `${visuals.missing} visual question${visuals.missing === 1 ? "" : "s"} remain unfinished. Completed questions are preserved. Continue missing visuals to retry. ${visuals.notice ?? result.visualNotice ?? ""}`;
       } else if (visuals.notice && !visuals.questions.some((question) => question.visual)) {
@@ -830,8 +856,52 @@ const { error: uploadError } = await supabase.storage
     });
   }
 
+  async function continueMissingQuestions() {
+    if (!questionContinuation || continuingQuestions || continuingVisuals || submitted) return;
+    const run = ++questionRun.current;
+    const { request, retry, requested } = questionContinuation;
+    setContinuingQuestions(true);
+    setError("");
+    try {
+      const result = await continueAfterPause(
+        () => generateMockExam({
+          data: {
+            ...request,
+            moreQuestions: {
+              blueprint: retry.blueprint,
+              lectureLanguage: retry.lectureLanguage,
+              count: retry.count,
+              avoid: questions.map((item) => item.question.slice(0, 1000)).slice(-40),
+            },
+          },
+        }),
+        { label: "Your exam" },
+      );
+      if (run !== questionRun.current) return;
+      // Only new questions are added at the end: existing questions, answers and the timer are untouched.
+      const merged = appendNewQuestions(questions, result.questions as Question[], retry.count);
+      const added = merged.length - questions.length;
+      const stillMissing = retry.count - added;
+      setQuestions(merged);
+      setAnswers((current) => [...current, ...new Array<string>(added).fill("")]);
+      setStudentOverrides((current) => [...current, ...new Array<boolean>(added).fill(false)]);
+      if (stillMissing > 0) {
+        setQuestionContinuation({ request, retry: { ...retry, count: stillMissing }, requested });
+        setQuestionNotice(shortNotice(merged.length, requested, result.questionRetry?.reason ?? null));
+      } else {
+        setQuestionContinuation(null);
+        setQuestionNotice(`All ${requested} questions are ready. Your earlier questions and answers are unchanged.`);
+      }
+    } catch (err) {
+      if (run !== questionRun.current) return;
+      setQuestionNotice(`${shortNotice(questions.length, requested, err instanceof Error ? err.message : null)}`);
+    } finally {
+      setContinuingQuestions(false);
+    }
+  }
+
   async function continueMissingVisuals() {
-    if (!visualContinuation || continuingVisuals || submitted) return;
+    if (!visualContinuation || continuingVisuals || continuingQuestions || submitted) return;
     const run = ++visualRun.current;
     setContinuingVisuals(true);
     try {
@@ -895,6 +965,7 @@ const { error: uploadError } = await supabase.storage
     setError("");
     setSubmitted(true);
     visualRun.current += 1;
+    questionRun.current += 1;
     if (expired) setTimeExpired(true);
     await saveCompletedExam(questions.map((_, index) => answers[index] ?? ""));
   }
@@ -1616,6 +1687,17 @@ const { error: uploadError } = await supabase.storage
                 />
               </div>
 
+              {questionNotice && (
+                <p className="empty-note mb-5" role="status">
+                  {questionNotice}
+                </p>
+              )}
+              {questionContinuation && !submitted && (
+                <Button variant="outline" className="mb-5 mr-2" disabled={continuingQuestions || continuingVisuals} onClick={() => void continueMissingQuestions()}>
+                  <RefreshCw size={16} />
+                  {continuingQuestions ? "Writing the missing questions…" : `Continue generating (${questionContinuation.retry.count} missing)`}
+                </Button>
+              )}
               {visualNotice && (
                 <p className="empty-note mb-5" role="status">
                   {visualNotice}

@@ -190,18 +190,60 @@ export function addVisualQuestions(
   return mergeVisualQuestions(questions.filter((question) => !question.visual), [...visuals, ...fresh], questionCount);
 }
 
+const blueprintSchema = z.object({
+  vocabulary: z.array(z.record(z.string(), z.unknown())).max(100),
+  grammar: z.array(z.record(z.string(), z.unknown())).max(100),
+  learningPriorities: z.array(z.string().max(2000)).max(60),
+}).refine((value) => JSON.stringify(value).length <= 200_000, "The study blueprint is too large.");
+
 /** What the screen sends back to ask only for missing visual questions: the first run's study blueprint and the questions to avoid. */
 export const visualResumeSchema = z.object({
-  blueprint: z.object({
-    vocabulary: z.array(z.record(z.string(), z.unknown())).max(100),
-    grammar: z.array(z.record(z.string(), z.unknown())).max(100),
-    learningPriorities: z.array(z.string().max(2000)).max(60),
-  }).refine((value) => JSON.stringify(value).length <= 200_000, "The study blueprint is too large."),
+  blueprint: blueprintSchema,
   lectureLanguage: z.string().max(40),
   count: z.number().int().min(1).max(4),
   avoid: z.array(z.string().max(1000)).max(40),
   pendingQuestionsJson: z.string().max(200_000).optional(),
 });
+/** What the screen sends back to ask only for the questions an exam is still short of. */
+export const questionTopUpSchema = z.object({
+  blueprint: blueprintSchema,
+  lectureLanguage: z.string().max(40),
+  count: z.number().int().min(1).max(20),
+  avoid: z.array(z.string().max(1000)).max(40),
+});
+export type QuestionTopUp = z.infer<typeof questionTopUpSchema>;
+
+const questionWords = (value: string) =>
+  new Set(value.toLocaleLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter(Boolean));
+
+/** The same question, or one reworded so slightly that it tests nothing new. */
+export function isNearDuplicateQuestion(a: string, b: string): boolean {
+  const left = questionWords(a);
+  const right = questionWords(b);
+  if (left.size === 0 || right.size === 0) return false;
+  let shared = 0;
+  for (const word of left) if (right.has(word)) shared += 1;
+  if (shared === left.size && shared === right.size) return true;
+  if (Math.min(left.size, right.size) < 5) return false;
+  return shared / (left.size + right.size - shared) >= 0.8;
+}
+
+/** Keeps the first of each group of near-identical questions, and none that repeat `existing`. */
+export function withoutNearDuplicates<Q extends { question: string }>(questions: Q[], existing: readonly string[] = []): Q[] {
+  const kept: Q[] = [];
+  for (const item of questions) {
+    if (existing.some((text) => isNearDuplicateQuestion(text, item.question))) continue;
+    if (kept.some((other) => isNearDuplicateQuestion(other.question, item.question))) continue;
+    kept.push(item);
+  }
+  return kept;
+}
+
+/** Adds only genuinely new questions to the end, never more than `room`; existing indexes and answers stay intact. */
+export function appendNewQuestions<Q extends { question: string }>(current: Q[], extra: Q[], room: number): Q[] {
+  const fresh = withoutNearDuplicates(extra, current.map((item) => item.question)).slice(0, Math.max(0, room));
+  return [...current, ...fresh];
+}
 export type VisualResume = z.infer<typeof visualResumeSchema>;
 
 /** Later completion appends only new visuals: existing question indexes and answers stay intact. */

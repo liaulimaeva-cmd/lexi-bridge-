@@ -92,3 +92,33 @@ export async function extractDocxText(bytes: Uint8Array): Promise<string> {
   const result = await ast.to("text");
   return String(result.value ?? "").trim();
 }
+
+/** A plain-text tutoring reply (Ask Lexi). Uses the same key pool, retries and fallback as every other request. */
+export async function askAcademicGeminiChat({
+  supabase, userId, system, turns, temperature = 0.4, maxOutputTokens = 1400,
+}: {
+  supabase: SupabaseClient<Database>;
+  userId: string;
+  system: string;
+  turns: { role: "user" | "model"; text: string }[];
+  temperature?: number;
+  maxOutputTokens?: number;
+}): Promise<{ text: string; usage: { inputTokens: number | null; outputTokens: number | null } }> {
+  const geminiKeys = await loadGeminiKeys(supabase, userId);
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent";
+  const response = await geminiFetchWithKeys(geminiKeys, url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: turns.map((turn) => ({ role: turn.role, parts: [{ text: turn.text }] })),
+      generationConfig: { temperature, maxOutputTokens },
+    }),
+  });
+  const result: unknown = await response.json();
+  const text = generatedText(result).trim();
+  if (!text) throw new Error("Lexi could not write an answer this time. Please try again.");
+  const usage = (result as { usageMetadata?: { promptTokenCount?: unknown; candidatesTokenCount?: unknown } } | null)?.usageMetadata;
+  const count = (value: unknown) => (typeof value === "number" && Number.isFinite(value) ? value : null);
+  return { text, usage: { inputTokens: count(usage?.promptTokenCount), outputTokens: count(usage?.candidatesTokenCount) } };
+}

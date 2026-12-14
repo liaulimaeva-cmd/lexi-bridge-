@@ -7,6 +7,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Presentation, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Shell } from "../shell";
+import { AskLexiButton } from "../ask-lexi";
 import { getSlideConnection, getStudyLibrary } from "@/lib/academic.functions";
 import { formatTimestamp, type SlideMatch } from "@/lib/academic-tools";
 import { errorText } from "./save-term-button";
@@ -21,6 +22,12 @@ export function SlideDetail({ slide, lectureId }: { slide: SlideMatch; lectureId
         <span className={`gap-badge slide-${slide.confidence}`}>{confidenceLabel[slide.confidence]}</span>
       </div>
       {slide.topics.length > 0 && <p className="small">Key topics: {slide.topics.join(", ")}</p>}
+      <AskLexiButton label="Ask Lexi about this slide" quote={`Slide ${slide.slideNumber}: ${slide.title}`} context={{ kind: "slides", topic: slide.title, details: [
+        { label: `Slide ${slide.slideNumber} text`, text: slide.text || slide.title },
+        ...(slide.topics.length ? [{ label: "Key topics", text: slide.topics.join(", ") }] : []),
+        { label: "Matched lecture passage", text: slide.transcriptPassage || "No transcript passage was matched to this slide." },
+        { label: "Match confidence", text: confidenceLabel[slide.confidence] },
+      ] }} />
       <h3>Slide text</h3>
       <p className="whitespace-pre-wrap">{slide.text}</p>
       <h3>In the lecture</h3>

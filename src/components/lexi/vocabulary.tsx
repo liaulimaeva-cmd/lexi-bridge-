@@ -8,6 +8,7 @@ import {
   Square,
 } from "lucide-react";
 import { Shell } from "./shell";
+import { AskLexiButton } from "./ask-lexi";
 import {
   getMyLectures,
   deleteVocabularyTerms,
@@ -315,6 +316,13 @@ export function Vocabulary() {
                 </div>
 
                 <p className="mt-4">{word.definition}</p>
+
+                <AskLexiButton className="mt-3" quote={word.term} context={{ kind: "vocabulary", lecture: word.lectureTitle, topic: word.term, details: [
+                  { label: "Term", text: word.term },
+                  ...(word.translation ? [{ label: "Translation", text: word.translation }] : []),
+                  ...(word.definition ? [{ label: "Definition", text: word.definition }] : []),
+                  ...(word.context ? [{ label: "How it was used in the lecture", text: word.context }] : []),
+                ] }} />
 
                 <p className="example">
                   In this lecture: {word.context}

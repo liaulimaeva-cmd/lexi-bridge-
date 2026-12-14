@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { BookOpen, FileText, FolderPlus, Layers, Maximize2, Minus, Network, Plus, RefreshCw, RotateCcw, Search, Share2, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AskLexiButton } from "../ask-lexi";
 import { Shell } from "../shell";
 import { AiProgress, EmptyState, ErrorState, LoadingState } from "../states";
 import { getConceptMap, getStudyLibrary } from "@/lib/academic.functions";
@@ -350,6 +351,19 @@ export function ConceptMapView({ map, courseId, selectedId, onSelect }: {
             </div>
             <h2 className="cmap-panel-title">{selected.name}</h2>
             {lectureCount(selected) > 1 && <p className="cmap-multi"><Share2 size={14} aria-hidden /> Appears in {lectureCount(selected)} lectures</p>}
+
+            <AskLexiButton label="Ask Lexi about this concept" quote={selected.name} context={{ kind: "concept", topic: selected.name, details: [
+              { label: "Concept", text: `${selected.name} (theme: ${selected.topic})` },
+              ...(selected.definition ? [{ label: "Definition", text: selected.definition }] : []),
+              ...(selected.explanation ? [{ label: "Academic explanation", text: selected.explanation }] : []),
+              ...(selected.examples?.length ? [{ label: "Examples from the materials", text: selected.examples.join(" | ") }] : []),
+              { label: "Connections stated in the materials", text: links.length === 0 ? "None stated." : links.flatMap((item) => {
+                const outgoing = item.from === selected.id;
+                const other = byId.get(outgoing ? item.to : item.from);
+                return other ? [outgoing ? `${selected.name} ${item.label} ${other.name}` : `${other.name} ${item.label} ${selected.name}`] : [];
+              }).join("; ") },
+              { label: "Appears in", text: selected.sources.map((source) => source.title).join(", ") || "Not recorded" },
+            ] }} />
 
             <h3 className="cmap-heading">In simple words</h3>
             <p className="cmap-definition">{selected.definition}</p>

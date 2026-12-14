@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { RefreshCw, Target } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Shell } from "../shell";
+import { AskLexiButton } from "../ask-lexi";
 import { getUnderstandingAnalysis } from "@/lib/academic.functions";
 import type { UnderstandingStatus, UnderstandingTopic } from "@/lib/academic-tools";
 
@@ -38,6 +39,13 @@ export function UnderstandingTopicCard({ topic }: { topic: UnderstandingTopic })
             <Link to="/lectures/$lectureId" params={{ lectureId: id }}>{topic.lectureIds.length > 1 ? `Open lecture ${index + 1}` : "Open lecture & notes"}</Link>
           </Button>
         ))}
+        <AskLexiButton label="Ask Lexi to explain" quote={topic.name} context={{ kind: "gaps", topic: topic.name, details: [
+          { label: "Topic the student is studying", text: topic.name },
+          { label: "Result so far", text: topic.score === null ? "Not tested yet" : `${topic.correct} of ${topic.attempts} answers correct (${topic.score}%)` },
+          ...(topic.explanation ? [{ label: "What the analysis says", text: topic.explanation }] : []),
+          ...(topic.recommendation ? [{ label: "Recommended next step", text: topic.recommendation }] : []),
+          ...(topic.relatedTerms.length ? [{ label: "Terms to review", text: topic.relatedTerms.join(", ") }] : []),
+        ] }} />
         {topic.lectureIds[0] && (
           <Button asChild size="sm" variant="outline"><Link to="/lecture-recovery" search={{ lecture: topic.lectureIds[0] }}>Lecture Recovery</Link></Button>
         )}

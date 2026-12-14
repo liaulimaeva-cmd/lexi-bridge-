@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Shell } from "../shell";
 import { getDictionary, getStudyLibrary, saveDictionaryEntry, type DictionaryEntry } from "@/lib/academic.functions";
 import { errorText } from "./save-term-button";
+import { AskLexiButton } from "../ask-lexi";
 
 type Draft = {
   id?: string; term: string; originalLanguage: "English" | "Korean"; translation: string; simpleExplanation: string;
@@ -164,6 +165,15 @@ export function Dictionary() {
               {entry.exampleUsage && <p className="example">Example: {entry.exampleUsage}</p>}
               {entry.context && <p className="example">In the lecture: {entry.context}</p>}
               {entry.relatedTerms.length > 0 && <p className="small mt-3">Related: {entry.relatedTerms.join(", ")}</p>}
+              <AskLexiButton className="mt-3" quote={entry.term} context={{ kind: "vocabulary", topic: entry.term, details: [
+                { label: "Term", text: `${entry.term} (${entry.originalLanguage})` },
+                ...(entry.translation ? [{ label: "Translation", text: entry.translation }] : []),
+                ...(entry.simpleExplanation ? [{ label: "Simple explanation", text: entry.simpleExplanation }] : []),
+                ...(entry.academicDefinition ? [{ label: "Academic definition", text: entry.academicDefinition }] : []),
+                ...(entry.exampleUsage ? [{ label: "Example", text: entry.exampleUsage }] : []),
+                ...(entry.context ? [{ label: "How it was used in the lecture", text: entry.context }] : []),
+                ...(entry.relatedTerms.length ? [{ label: "Related terms", text: entry.relatedTerms.join(", ") }] : []),
+              ] }} />
               <p className="small mt-3">
                 {entry.sources.length === 0 ? "Added by you" : "From: "}
                 {entry.sources.map((source, index) => (

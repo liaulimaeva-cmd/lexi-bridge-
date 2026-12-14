@@ -227,9 +227,11 @@ export type LexiState = {
   page: Partial<LexiContext> | null;
   focus: LexiFocus;
   messages: LexiMessage[];
+  /** Changes whenever a new conversation starts, so a late answer is never added to the wrong one. */
+  thread: number;
 };
 
-const initial: LexiState = { open: false, scope: "", base: { kind: "general", section: "Lexi Bridge" }, page: null, focus: {}, messages: [] };
+const initial: LexiState = { open: false, scope: "", base: { kind: "general", section: "Lexi Bridge" }, page: null, focus: {}, messages: [], thread: 0 };
 let state: LexiState = initial;
 const listeners = new Set<() => void>();
 function set(next: Partial<LexiState>) {
@@ -247,18 +249,20 @@ export const getLexiServerState = () => initial;
 /** Called by the app frame on every screen. Moving to another screen never carries a conversation along. */
 export function setLexiScreen(scope: string, base: LexiContext) {
   if (scope === state.scope) set({ base });
-  else set({ scope, base, page: null, focus: {}, messages: [] });
+  // The new screen's own details are set by that screen; only the conversation is dropped here.
+  else set({ scope, base, focus: {}, messages: [], thread: state.thread + 1 });
 }
 /** A screen's own details (course, lecture, topic, limits). */
 export function setLexiPage(page: Partial<LexiContext> | null) {
   set({ page });
 }
 export function openLexi(focus?: LexiFocus) {
-  set(focus ? { open: true, focus } : { open: true });
+  // Pointing at a new item starts a new conversation, so unrelated material is never mixed.
+  set(focus ? { open: true, focus, messages: [], thread: state.thread + 1 } : { open: true });
 }
 export const closeLexi = () => set({ open: false });
 export const clearLexiFocus = () => set({ focus: {} });
-export const clearLexiConversation = () => set({ messages: [], focus: {} });
+export const clearLexiConversation = () => set({ messages: [], focus: {}, thread: state.thread + 1 });
 export const addLexiMessage = (message: LexiMessage) => set({ messages: [...state.messages, message] });
 export function resetLexi() {
   state = initial;

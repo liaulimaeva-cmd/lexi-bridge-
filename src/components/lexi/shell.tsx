@@ -1,4 +1,6 @@
 import { AiPauseNotice } from "./states";
+import { AskLexi } from "./ask-lexi";
+import { lexiSectionForPath, setLexiScreen } from "@/lib/ask-lexi";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import {
@@ -121,6 +123,11 @@ export function Shell({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
+
+  // Ask Lexi always knows which screen it is on; leaving a screen ends that screen's conversation.
+  useEffect(() => {
+    setLexiScreen(path, lexiSectionForPath(path, title));
+  }, [path, title]);
 
   const setCollapsedPreference = (value: boolean) => {
     setCollapsed(value);
@@ -316,6 +323,7 @@ export function Shell({
 
         <div className="content">{children}</div>
       </main>
+      {user && <AskLexi />}
       <AiPauseNotice />
     </div>
   );

@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ClipboardList, FileUp, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Shell } from "../shell";
+import { AskLexiButton } from "../ask-lexi";
 import { decodeAssignment, getDecodedAssignments, saveDecodedAssignment } from "@/lib/academic.functions";
 import type { AssignmentFile, AssignmentResult } from "@/lib/academic-tools";
 import { errorText, SaveTermButton } from "./save-term-button";
@@ -30,6 +31,15 @@ export function AssignmentResultView({ decoded }: { decoded: AssignmentResult })
   return (
     <div className="notes-body">
       <h2>{decoded.title}</h2>
+      <AskLexiButton label="Ask Lexi about this assignment" quote={decoded.title} context={{ kind: "assignment", topic: decoded.title, details: [
+        { label: "What the professor expects", text: decoded.simpleSummary },
+        ...(decoded.tasks.length ? [{ label: "Tasks", text: decoded.tasks.join(" | ") }] : []),
+        ...(decoded.requirements.length ? [{ label: "Requirements quoted from the instructions", text: decoded.requirements.map((item) => `${item.requirement} (“${item.evidence}”)`).join(" | ") }] : []),
+        { label: "Deadlines", text: decoded.deadlines.join(" | ") || "None stated in the instructions" },
+        { label: "Word limits", text: decoded.wordLimits.join(" | ") || "None stated" },
+        { label: "Submission format", text: decoded.submissionFormats.join(" | ") || "None stated" },
+        ...(decoded.unclearInstructions.length ? [{ label: "Instructions that are unclear", text: decoded.unclearInstructions.join(" | ") }] : []),
+      ] }} />
       <h3>What your professor expects</h3><p>{decoded.simpleSummary}</p>
       <List title="What you need to do" items={decoded.tasks} />
       <h3>Confirmed requirements</h3>

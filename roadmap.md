@@ -86,3 +86,8 @@
 
 - [ ] Real-key beta verification: RPM/TPM recovery, scanned PDFs, missing visuals, recording terms, Understanding Gaps and Slide Connections. Blocked: Lovable cannot mint a student session for this user-managed Supabase project; no authorised real-key session is available.
 - Scope closed: no further reliability additions unless beta testing reveals a critical issue.
+
+## Mock test question count and Ask Lexi (Dec 2026)
+- [x] Question count: missing questions are asked for again (only the missing ones), near-duplicates removed, short exams say so and offer "Continue generating".
+- [x] Ask Lexi: one shared tutor panel, always-available button, "Ask Lexi" on selected text, per-item actions in Mock Test, Vocabulary, Dictionary, Concept Map, Assignment Decoder, Understanding Gaps, Slide Connections; page context in AI Notes, lectures, Live Lecture, Lecture Recovery.
+- [ ] Verify both with a real student account and Gemini key (20-question exam; Lexi answers, language, follow-ups). Blocked: no student session is available to the agent.

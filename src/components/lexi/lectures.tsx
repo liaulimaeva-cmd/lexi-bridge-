@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Shell } from "./shell";
+import { useLexiPage } from "./ask-lexi";
 import {
   NativeLanguageSelect,
   useLanguagePreference,
@@ -1079,6 +1080,12 @@ export function LiveLecture() {
   const [lectureTitle, setLectureTitle] = useState("");
   const [lectureTopic, setLectureTopic] = useState("");
   const [selectedCourseId, setSelectedCourseId] = useState("");
+  // Lexi sees the most recent part of the live transcript, never the whole recording.
+  useLexiPage({
+    section: "Live Lecture",
+    ...(lectureTitle.trim() ? { lecture: lectureTitle.trim() } : {}),
+    ...(transcript.trim() ? { material: transcript.trim().slice(-4000) } : {}),
+  });
 
   const [courses, setCourses] = useState<
     Awaited<ReturnType<typeof getMyCourses>>
@@ -2087,6 +2094,7 @@ export function LectureDetail({ id }: { id: string }) {
   const [lecture, setLecture] = useState<
     Awaited<ReturnType<typeof getLectureById>> | null
   >(null);
+  useLexiPage(lecture ? { lecture: lecture.title } : null);
 
   const [isUploadingPresentation, setIsUploadingPresentation] =
     useState(false);

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Sparkles, BookOpen, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Shell } from "./shell";
+import { useLexiPage } from "./ask-lexi";
 import {
   getMyLectures,
   getLectureById,
@@ -195,6 +196,10 @@ const activeLanguage =
     : undefined;
 
 const isKorean = activeLanguage === "Korean";
+
+useLexiPage(activeTitle ? {
+  ...(sourceType === "lecture" ? { lecture: activeTitle } : { topic: `Presentation: ${activeTitle}` }),
+} : null);
 
   
 async function handleGenerateNotes() {

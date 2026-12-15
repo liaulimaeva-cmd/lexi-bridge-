@@ -38,6 +38,7 @@ import {
 import { CustomLearningInputs } from "./custom-learning-inputs";
 import { EducationalVisual } from "./educational-visual";
 import { QuestionVisual } from "./question-visual";
+import { AskLexiButton, useLexiPage } from "./ask-lexi";
 import { addVisualQuestions, appendMissingVisualQuestions, appendNewQuestions, replaceQuestionVisual } from "@/lib/exam-questions";
 import { examDeadline, remainingExamSeconds, examExpired, type ExampleImage, type EducationalVisual as Visual } from "@/lib/learning-tools";
 import type { Json } from "@/integrations/supabase/types";
@@ -262,6 +263,8 @@ function getQuestionAnswerLabel(question: Question, answer: string) {
     ? formatMatchingAnswer(answer)
     : answer || "No answer";
 }
+
+const LEXI_EXAM_GUARD = "The student is taking this exam right now and has not submitted it. Do not reveal or confirm the correct answer to any exam question, and do not say which option is right or wrong. You may explain the underlying concept, clarify what the question is asking, define terms, and give hints.";
 
 function shortNotice(have: number, requested: number, reason: string | null): string {
   const missing = requested - have;
@@ -586,6 +589,14 @@ export function ExamPreparation() {
         !isQuestionCorrect(item.question, item.answer) &&
         studentOverrides[item.index] !== true,
     );
+
+  // While the exam is open Lexi may explain and hint, but never hand out answers.
+  useLexiPage(questions.length === 0 ? null : {
+    kind: "exam",
+    section: "Mock Test",
+    ...(examTopic ? { topic: examTopic } : {}),
+    ...(submitted ? {} : { guard: LEXI_EXAM_GUARD }),
+  });
 
   const answeredCount = answers.filter((answer) => answer?.trim()).length;
 
@@ -1749,6 +1760,11 @@ const { error: uploadError } = await supabase.storage
                       onVisual={(visual) => setQuestions((current) => replaceQuestionVisual(current, index, visual))}
                     />
                     {renderQuestionInput(question, index)}
+                    <AskLexiButton className="mt-3" label="Ask Lexi for a hint" quote={question.question} context={{ kind: "exam", guard: LEXI_EXAM_GUARD, details: [
+                      { label: `Question ${index + 1}`, text: question.question },
+                      ...(question.options?.length ? [{ label: "Answer options", text: question.options.join(" | ") }] : []),
+                      ...(question.sourceRefs?.length ? [{ label: "Source", text: question.sourceRefs.join("; ") }] : []),
+                    ] }} />
                   </div>
                 ))}
               </div>
@@ -2006,6 +2022,15 @@ const { error: uploadError } = await supabase.storage
                             </div>
                           )}
 
+                          <AskLexiButton className="mb-2" label="Ask Lexi about this answer" quote={question.question} context={{ kind: "exam", details: [
+                            { label: `Question ${index + 1}`, text: question.question },
+                            ...(question.options?.length ? [{ label: "Answer options", text: question.options.join(" | ") }] : []),
+                            { label: "Student's answer", text: getQuestionAnswerLabel(question, answers[index] ?? "") || "No answer given" },
+                            { label: "Correct answer", text: getQuestionAnswerLabel(question, question.correctAnswer) },
+                            { label: "Marked as", text: isCorrect ? "correct" : "incorrect" },
+                            ...(question.explanation ? [{ label: "Explanation shown to the student", text: question.explanation }] : []),
+                            ...(question.sourceRefs?.length ? [{ label: "Source", text: question.sourceRefs.join("; ") }] : []),
+                          ] }} />
                           {question.explanation && (
                             <p className="sub text-sm mt-3">
                               {question.explanation}

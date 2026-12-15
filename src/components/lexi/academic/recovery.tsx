@@ -7,6 +7,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { LifeBuoy, MessageSquareQuote, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Shell } from "../shell";
+import { useLexiPage } from "../ask-lexi";
 import { decodeProfessorLanguage, getLectureSegments, getStudyLibrary, recoverLecturePassage } from "@/lib/academic.functions";
 import { formatTimestamp } from "@/lib/academic-tools";
 import { errorText, SaveTermButton } from "./save-term-button";
@@ -48,6 +49,11 @@ export function LectureRecovery({ lectureId, segment }: { lectureId?: string; se
     if (text.length >= 3) { setPassage(text.slice(0, 3000)); setActiveSegment(null); }
   }
   const segments = lecture.data?.segments ?? [];
+  // Lexi gets the passage the student picked plus what the recovery already explained, not the whole transcript.
+  useLexiPage(lecture.data ? {
+    lecture: lecture.data.title,
+    ...(passage.trim() ? { details: [{ label: "Transcript passage the student picked", text: passage.trim().slice(0, 1200) }] } : {}),
+  } : null);
   const lectureLanguage = recovery.data?.lectureLanguage ?? language.data?.lectureLanguage ?? "English";
 
   return (

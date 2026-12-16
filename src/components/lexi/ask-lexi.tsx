@@ -287,9 +287,7 @@ export function AskLexi() {
                 {hasFocus
                   ? "What would you like to know about this? Pick a suggestion or write your own question."
                   : `Ask anything about ${context.lecture ?? context.topic ?? "what you are studying here"}. You can also highlight any text on the page and choose “Ask Lexi”.`}
-                <span className="small block mt-2">
-                  Ask Lexi in any language. Responses automatically match your language.
-                </span>
+                <span className="small block mt-2">Answers are written in {nativeLanguage}.</span>
               </p>
             )}
             {lexi.messages.map((message, index) => (

@@ -91,3 +91,9 @@
 - [x] Question count: missing questions are asked for again (only the missing ones), near-duplicates removed, short exams say so and offer "Continue generating".
 - [x] Ask Lexi: one shared tutor panel, always-available button, "Ask Lexi" on selected text, per-item actions in Mock Test, Vocabulary, Dictionary, Concept Map, Assignment Decoder, Understanding Gaps, Slide Connections; page context in AI Notes, lectures, Live Lecture, Lecture Recovery.
 - [ ] Verify both with a real student account and Gemini key (20-question exam; Lexi answers, language, follow-ups). Blocked: no student session is available to the agent.
+
+## Registration onboarding and email confirmation (Dec 16 2026)
+- [x] One-time "Set Up Your AI Experience" step after confirmation (both keys optional, skip remembered on the account, existing encrypted storage).
+- [x] Confirmation links open a dedicated page: Email Verified, used/expired link, resend.
+- [ ] Owner: in the backend's sign-in settings, change Site URL from http://localhost:3000 to the published address and add that address to the allowed redirect list.
+- [ ] Try a real registration end to end (needs a real inbox; the agent cannot receive the email).

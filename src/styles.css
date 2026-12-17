@@ -1328,3 +1328,49 @@ h1 { font-family: var(--font-display); font-size: 34px; font-weight: 600; letter
 @media (min-width: 1100px) { .shell:has(.lexi-panel) .workspace { padding-right: 420px; } }
 .ai-pause { bottom: 76px; }
 @media (max-width: 640px) { .ai-pause { bottom: 68px; } }
+
+/* Registration: email confirmation and the AI setup step. */
+.setup-page { min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; padding: 48px 20px; background: var(--background); }
+.setup-card { width: 100%; max-width: 620px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 36px; }
+.setup-card.setup-narrow { max-width: 460px; margin-top: 6vh; }
+.setup-card h1 { margin-top: 26px; }
+.setup-step { margin-top: 26px; font-size: 12px; color: var(--muted-foreground); letter-spacing: 0.04em; text-transform: uppercase; }
+.setup-step + h1 { margin-top: 6px; }
+.setup-lead { margin-top: 14px; padding: 12px 14px; border-radius: 8px; background: var(--secondary); color: var(--foreground); font-size: 13px; line-height: 1.6; }
+.setup-center { text-align: center; }
+.setup-center .small a { text-decoration: underline; }
+.setup-icon { display: inline-grid; place-items: center; width: 56px; height: 56px; margin-top: 28px; border-radius: 50%; background: var(--secondary); color: var(--primary); }
+.setup-icon svg { width: 28px; height: 28px; }
+.setup-icon-ok { background: var(--success-soft); color: var(--success); }
+.setup-icon + h1 { margin-top: 16px; }
+.setup-service { margin-top: 20px; padding: 20px; border: 1px solid var(--border); border-radius: 12px; background: var(--background); }
+.setup-service-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: start; }
+.setup-service-head h2 { font-size: 16px; }
+.setup-service-head p { margin-top: 2px; font-size: 13px; color: var(--muted-foreground); line-height: 1.5; }
+.setup-service-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: var(--secondary); color: var(--primary); }
+.setup-connected { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 999px; background: var(--success-soft); color: var(--success); font-size: 12px; white-space: nowrap; }
+.setup-about { margin: 12px 0 14px; font-size: 13px; line-height: 1.6; color: var(--foreground); }
+.setup-input { position: relative; }
+.setup-input input { padding-right: 44px; }
+.setup-input button { position: absolute; top: 0; right: 0; height: 100%; width: 42px; display: grid; place-items: center; color: var(--muted-foreground); background: none; border: 0; cursor: pointer; border-radius: 6px; }
+.setup-input button:hover { color: var(--primary); }
+.setup-input button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.setup-note { margin-top: 10px; padding: 9px 12px; border-radius: 6px; font-size: 13px; line-height: 1.5; text-align: left; }
+.setup-note-ok { background: var(--success-soft); color: var(--success); }
+.setup-note-error { background: var(--destructive-soft); color: var(--destructive); }
+.setup-help { margin-top: 12px; font-size: 13px; }
+.setup-help summary { cursor: pointer; color: var(--primary); font-weight: 500; }
+.setup-help ol { margin: 10px 0 0; padding-left: 20px; list-style: decimal; line-height: 1.7; color: var(--foreground); }
+.setup-help a { display: inline-flex; align-items: center; gap: 4px; color: var(--primary); text-decoration: underline; }
+.setup-privacy { margin-top: 18px; font-size: 12px; color: var(--muted-foreground); }
+.setup-actions { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 10px; }
+.setup-resend { margin-top: 26px; padding-top: 22px; border-top: 1px solid var(--border); text-align: left; }
+.setup-resend .field { margin-bottom: 12px; }
+@media (max-width: 560px) {
+  .setup-page { padding: 16px 12px; }
+  .setup-card { padding: 22px 18px; }
+  .setup-service { padding: 16px; }
+  .setup-service-head { grid-template-columns: auto minmax(0, 1fr); }
+  .setup-connected { grid-column: 1 / -1; justify-self: start; }
+  .setup-actions > * { width: 100%; }
+}

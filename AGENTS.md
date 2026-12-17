@@ -62,3 +62,4 @@ use the editor.
 - Key order, switching, rest times and same-project grouping are pure rules in `src/lib/gemini-keys.ts` (tested); only quota, rate-limit, rejected-key and project-permission failures switch keys, once per key per request.
 - Ask Lexi is one tutor (`src/lib/ask-lexi.ts`, `components/lexi/ask-lexi.tsx`, server `askLexi`); screens join via `useLexiPage`/`AskLexiButton` only, and `LEXI_LIMITS` caps cost per message.
 - Exam question count is a requirement: the server tops up only missing questions (`moreQuestions`), drops near-duplicates, and a short exam shows "Continue generating".
+- Setup step state is the `ai_setup_done` user-metadata flag (`src/lib/onboarding.ts`), enforced in `_authenticated/route.tsx`; no table.

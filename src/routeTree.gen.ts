@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as DevSetupRouteImport } from './routes/dev-setup'
+import { Route as EmailVerifiedRouteImport } from './routes/email-verified'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as HelpRouteImport } from './routes/help'
 import { Route as LoginRouteImport } from './routes/login'
@@ -33,6 +35,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSlideConnectionsRouteImport } from './routes/_authenticated/slide-connections'
 import { Route as AuthenticatedUnderstandingRouteImport } from './routes/_authenticated/understanding'
 import { Route as AuthenticatedVocabularyRouteImport } from './routes/_authenticated/vocabulary'
+import { Route as AuthenticatedWelcomeRouteImport } from './routes/_authenticated/welcome'
 import { Route as AuthenticatedCoursesCourseIdRouteImport } from './routes/_authenticated/courses_.$courseId'
 import { Route as AuthenticatedLecturesLectureIdRouteImport } from './routes/_authenticated/lectures_.$lectureId'
 
@@ -43,6 +46,16 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DevSetupRoute = DevSetupRouteImport.update({
+  id: '/dev-setup',
+  path: '/dev-setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EmailVerifiedRoute = EmailVerifiedRouteImport.update({
+  id: '/email-verified',
+  path: '/email-verified',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ForgotPasswordRoute = ForgotPasswordRouteImport.update({
@@ -162,6 +175,11 @@ const AuthenticatedVocabularyRoute = AuthenticatedVocabularyRouteImport.update({
   path: '/vocabulary',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedWelcomeRoute = AuthenticatedWelcomeRouteImport.update({
+  id: '/welcome',
+  path: '/welcome',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedCoursesCourseIdRoute =
   AuthenticatedCoursesCourseIdRouteImport.update({
     id: '/courses_/$courseId',
@@ -177,6 +195,8 @@ const AuthenticatedLecturesLectureIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/dev-setup': typeof DevSetupRoute
+  '/email-verified': typeof EmailVerifiedRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
@@ -199,11 +219,14 @@ export interface FileRoutesByFullPath {
   '/slide-connections': typeof AuthenticatedSlideConnectionsRoute
   '/understanding': typeof AuthenticatedUnderstandingRoute
   '/vocabulary': typeof AuthenticatedVocabularyRoute
+  '/welcome': typeof AuthenticatedWelcomeRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/lectures/$lectureId': typeof AuthenticatedLecturesLectureIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/dev-setup': typeof DevSetupRoute
+  '/email-verified': typeof EmailVerifiedRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
@@ -226,6 +249,7 @@ export interface FileRoutesByTo {
   '/slide-connections': typeof AuthenticatedSlideConnectionsRoute
   '/understanding': typeof AuthenticatedUnderstandingRoute
   '/vocabulary': typeof AuthenticatedVocabularyRoute
+  '/welcome': typeof AuthenticatedWelcomeRoute
   '/courses/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/lectures/$lectureId': typeof AuthenticatedLecturesLectureIdRoute
 }
@@ -233,6 +257,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/dev-setup': typeof DevSetupRoute
+  '/email-verified': typeof EmailVerifiedRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/help': typeof HelpRoute
   '/login': typeof LoginRoute
@@ -255,6 +281,7 @@ export interface FileRoutesById {
   '/_authenticated/slide-connections': typeof AuthenticatedSlideConnectionsRoute
   '/_authenticated/understanding': typeof AuthenticatedUnderstandingRoute
   '/_authenticated/vocabulary': typeof AuthenticatedVocabularyRoute
+  '/_authenticated/welcome': typeof AuthenticatedWelcomeRoute
   '/_authenticated/courses_/$courseId': typeof AuthenticatedCoursesCourseIdRoute
   '/_authenticated/lectures_/$lectureId': typeof AuthenticatedLecturesLectureIdRoute
 }
@@ -262,6 +289,8 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/dev-setup'
+    | '/email-verified'
     | '/forgot-password'
     | '/help'
     | '/login'
@@ -284,11 +313,14 @@ export interface FileRouteTypes {
     | '/slide-connections'
     | '/understanding'
     | '/vocabulary'
+    | '/welcome'
     | '/courses/$courseId'
     | '/lectures/$lectureId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/dev-setup'
+    | '/email-verified'
     | '/forgot-password'
     | '/help'
     | '/login'
@@ -311,12 +343,15 @@ export interface FileRouteTypes {
     | '/slide-connections'
     | '/understanding'
     | '/vocabulary'
+    | '/welcome'
     | '/courses/$courseId'
     | '/lectures/$lectureId'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/dev-setup'
+    | '/email-verified'
     | '/forgot-password'
     | '/help'
     | '/login'
@@ -339,6 +374,7 @@ export interface FileRouteTypes {
     | '/_authenticated/slide-connections'
     | '/_authenticated/understanding'
     | '/_authenticated/vocabulary'
+    | '/_authenticated/welcome'
     | '/_authenticated/courses_/$courseId'
     | '/_authenticated/lectures_/$lectureId'
   fileRoutesById: FileRoutesById
@@ -346,6 +382,8 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  DevSetupRoute: typeof DevSetupRoute
+  EmailVerifiedRoute: typeof EmailVerifiedRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   HelpRoute: typeof HelpRoute
   LoginRoute: typeof LoginRoute
@@ -367,6 +405,20 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dev-setup': {
+      id: '/dev-setup'
+      path: '/dev-setup'
+      fullPath: '/dev-setup'
+      preLoaderRoute: typeof DevSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/email-verified': {
+      id: '/email-verified'
+      path: '/email-verified'
+      fullPath: '/email-verified'
+      preLoaderRoute: typeof EmailVerifiedRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/forgot-password': {
@@ -523,6 +575,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedVocabularyRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/welcome': {
+      id: '/_authenticated/welcome'
+      path: '/welcome'
+      fullPath: '/welcome'
+      preLoaderRoute: typeof AuthenticatedWelcomeRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/courses_/$courseId': {
       id: '/_authenticated/courses_/$courseId'
       path: '/courses/$courseId'
@@ -558,6 +617,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSlideConnectionsRoute: typeof AuthenticatedSlideConnectionsRoute
   AuthenticatedUnderstandingRoute: typeof AuthenticatedUnderstandingRoute
   AuthenticatedVocabularyRoute: typeof AuthenticatedVocabularyRoute
+  AuthenticatedWelcomeRoute: typeof AuthenticatedWelcomeRoute
   AuthenticatedCoursesCourseIdRoute: typeof AuthenticatedCoursesCourseIdRoute
   AuthenticatedLecturesLectureIdRoute: typeof AuthenticatedLecturesLectureIdRoute
 }
@@ -581,6 +641,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSlideConnectionsRoute: AuthenticatedSlideConnectionsRoute,
   AuthenticatedUnderstandingRoute: AuthenticatedUnderstandingRoute,
   AuthenticatedVocabularyRoute: AuthenticatedVocabularyRoute,
+  AuthenticatedWelcomeRoute: AuthenticatedWelcomeRoute,
   AuthenticatedCoursesCourseIdRoute: AuthenticatedCoursesCourseIdRoute,
   AuthenticatedLecturesLectureIdRoute: AuthenticatedLecturesLectureIdRoute,
 }
@@ -591,6 +652,8 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  DevSetupRoute: DevSetupRoute,
+  EmailVerifiedRoute: EmailVerifiedRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   HelpRoute: HelpRoute,
   LoginRoute: LoginRoute,

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { authUserKey, useAuthUser } from "@/hooks/use-student";
 import { friendlyAuthError, validateAccount, type AccountMode } from "@/lib/auth-helpers";
+import { readAuthCallback } from "@/lib/onboarding";
 import type { NativeLanguage } from "@/lib/languages";
 import { Brand } from "./shell";
 import { HeroLogo } from "./logo";
@@ -31,6 +32,17 @@ export function Account({ mode }: { mode: AccountMode }) {
       void navigate({ to: "/dashboard", replace: true });
     }
   }, [user, mode, navigate]);
+
+  // Older confirmation emails still open this page; explain a used or expired link plainly.
+  useEffect(() => {
+    if (mode !== "login") return;
+    if (readAuthCallback(window.location.hash, window.location.search).kind !== "error") return;
+    window.history.replaceState(null, "", window.location.pathname);
+    setNotice({
+      kind: "error",
+      text: "This confirmation link has expired or was already used. If you have already confirmed your email, log in below.",
+    });
+  }, [mode]);
 
   const title =
     mode === "login"
@@ -66,7 +78,7 @@ export function Account({ mode }: { mode: AccountMode }) {
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/login`,
+            emailRedirectTo: `${window.location.origin}/email-verified`,
             // The database creates the profile from these two values.
             data: { full_name: fullName.trim(), native_language: nativeLanguage },
           },
@@ -85,7 +97,7 @@ export function Account({ mode }: { mode: AccountMode }) {
           setPassword("");
           setNotice({
             kind: "success",
-            text: `Almost there. We sent a confirmation link to ${email.trim()}. Open it to activate your account, then log in.`,
+            text: `Almost there. We sent a confirmation link to ${email.trim()}. Open it to confirm your email and finish setting up Lexi Bridge.`,
           });
         }
       } else if (mode === "forgot") {

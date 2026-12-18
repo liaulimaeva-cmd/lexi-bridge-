@@ -33,6 +33,7 @@ type CoursePresentation =
   Awaited<ReturnType<typeof getMyCoursePresentations>>[number];
 
 export const Route = createFileRoute("/_authenticated/courses_/$courseId")({
+  staticData: { sitemap: false },
   head: () =>
     pageHead("Course", "View your course lectures and presentations."),
   component: CoursePage,

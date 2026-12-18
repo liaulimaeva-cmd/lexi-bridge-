@@ -4,6 +4,7 @@ import { isSetupDone } from "@/lib/onboarding";
 
 // Client-only gate: the session lives in browser storage, which the server cannot read.
 export const Route = createFileRoute("/_authenticated")({
+  staticData: { sitemap: "exclude-subtree" },
   ssr: false,
   beforeLoad: async ({ location }) => {
     // No stored session (never signed in, signed out, or it expired and could not be renewed).

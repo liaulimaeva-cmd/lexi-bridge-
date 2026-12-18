@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Account } from "@/components/lexi/account";
 import { pageHead } from "@/lib/sample-data";
 export const Route = createFileRoute("/signup")({
+  staticData: { sitemap: true },
   head: () =>
     pageHead(
       "Sign Up",

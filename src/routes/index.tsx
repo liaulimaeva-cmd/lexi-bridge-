@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Landing } from "@/components/lexi/landing";
 import { pageHead } from "@/lib/sample-data";
 export const Route = createFileRoute("/")({
+  staticData: { sitemap: true },
   head: () =>
     pageHead(
       "Lexi Bridge",

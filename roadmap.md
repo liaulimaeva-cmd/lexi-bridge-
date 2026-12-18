@@ -97,3 +97,8 @@
 - [x] Confirmation links open a dedicated page: Email Verified, used/expired link, resend.
 - [ ] Owner: in the backend's sign-in settings, change Site URL from http://localhost:3000 to the published address and add that address to the allowed redirect list.
 - [ ] Try a real registration end to end (needs a real inbox; the agent cannot receive the email).
+
+## Production sitemap
+- [x] Confirm production 404 and inspect public routes and deployment configuration.
+- [ ] Install router-derived sitemap, preserve private subtree exclusions, and reference it in robots.txt.
+- [ ] Verify HTTP responses and public-only XML locally; production verification waits for Vercel deployment.

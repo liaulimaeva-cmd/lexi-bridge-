@@ -5,6 +5,7 @@ import { pageHead } from "@/lib/sample-data";
 type RecoverySearch = { lecture?: string; segment?: number };
 
 export const Route = createFileRoute("/_authenticated/lecture-recovery")({
+  staticData: { sitemap: false },
   validateSearch: (search: Record<string, unknown>): RecoverySearch => {
     const lecture = search["lecture"];
     const segment = Number(search["segment"]);

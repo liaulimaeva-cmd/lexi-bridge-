@@ -4,6 +4,7 @@ import { ExamPreparation } from "@/components/lexi/exam-preparation";
 import { pageHead } from "@/lib/sample-data";
 
 export const Route = createFileRoute("/_authenticated/exam-preparation")({
+  staticData: { sitemap: false },
   head: () =>
     pageHead(
       "Exam Preparation",

@@ -4,6 +4,7 @@ import { LectureContentPractice } from "@/components/lexi/lecture-content-practi
 import { pageHead } from "@/lib/sample-data";
 
 export const Route = createFileRoute("/_authenticated/lecture-content-practice")({
+  staticData: { sitemap: false },
   head: () =>
     pageHead(
       "Lecture Content Practice",

@@ -87,6 +87,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: "Lexi Bridge" },
       { name: "description", content: "Understand Every Lecture. Master Every Word." },
       { name: "author", content: "Lexi Bridge" },
+      // Google Search Console domain verification. Rendered server-side into every page's <head>.
+      {
+        name: "google-site-verification",
+        content: "TIlF4UHNC1YJGmpBN86S3rtXzeqztVcRmCOHjrQ5l-M",
+      },
       { property: "og:title", content: "Lexi Bridge" },
       { property: "og:description", content: "Understand Every Lecture. Master Every Word." },
       { property: "og:type", content: "website" },

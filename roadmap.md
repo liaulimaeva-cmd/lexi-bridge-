@@ -100,5 +100,5 @@
 
 ## Production sitemap
 - [x] Confirm production 404 and inspect public routes and deployment configuration.
-- [ ] Install router-derived sitemap, preserve private subtree exclusions, and reference it in robots.txt.
-- [ ] Verify HTTP responses and public-only XML locally; production verification waits for Vercel deployment.
+- [x] Install router-derived sitemap, preserve private subtree exclusions, and reference it in robots.txt.
+- [x] Verify HTTP 200, public-only XML and robots.txt locally and on the production Vercel URL; focused tests and typecheck pass.

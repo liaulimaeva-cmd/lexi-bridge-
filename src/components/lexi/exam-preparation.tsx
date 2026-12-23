@@ -1,8 +1,11 @@
 
 import { continueAfterPause } from "@/lib/ai-pause";
-import { ErrorState } from "./states";
+import { ErrorState, SaveStatus } from "./states";
+import { ConfirmDialog, LeaveGuard } from "./leave-guard";
+import { useAutosave } from "@/hooks/use-autosave";
+import { alignExamDraft, clearDraft, examDraftKey, examDraftSchema, isWorkId, newWorkId, readDraft, retrySave, storableContinuation, type ExamDraft } from "@/lib/work-drafts";
 import { aiFailureKindFromMessage } from "@/lib/ai-errors";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import {
   ArrowLeft,
@@ -367,6 +370,103 @@ export function ExamPreparation() {
   const [historyLoading, setHistoryLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Unfinished work is kept on this device: see src/lib/work-drafts.ts.
+  const [draftKey, setDraftKey] = useState<string | null>(null);
+  const [draftId, setDraftId] = useState("");
+  const [restoredAt, setRestoredAt] = useState<number | null>(null);
+  const [expiredAway, setExpiredAway] = useState(false);
+  const [currentQuestion, setCurrentQuestion] = useState(0);
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const savingRef = useRef(false);
+  const scrollToQuestion = useRef<number | null>(null);
+
+  function restoreDraft(stored: ExamDraft) {
+    const draft = alignExamDraft(stored);
+    // Restoring never submits: an exam whose time ran out while away waits for the student.
+    const away = !draft.submitted && examExpired(draft.deadline, Date.now());
+    expiryHandled.current = away || draft.submitted;
+    setExpiredAway(away);
+    setQuestions(draft.questions as unknown as Question[]);
+    setAnswers(draft.answers);
+    setStudentOverrides(draft.overrides);
+    setDeadline(draft.deadline);
+    setRemainingSeconds(remainingExamSeconds(draft.deadline, Date.now()));
+    setExamLectureIds(draft.config.lectureIds);
+    setExamPresentationIds(draft.config.presentationIds);
+    setExamCourseId(draft.config.courseId);
+    setExamTopic(draft.config.topic);
+    setExamDifficulty(draft.config.difficulty);
+    setExamLanguageUsed(draft.config.language);
+    setVisualNotice(draft.notes.visual);
+    setQuestionNotice(draft.notes.question);
+    setCoverageNote(draft.notes.coverage);
+    setSourceNotices(draft.notes.sources);
+    setQuestionContinuation((draft.questionContinuation ?? null) as typeof questionContinuation);
+    setVisualContinuation((draft.visualContinuation ?? null) as typeof visualContinuation);
+    setDraftId(draft.id);
+    setCurrentQuestion(draft.currentQuestion);
+    setSubmitted(draft.submitted);
+    setTimeExpired(draft.timeExpired);
+    setRestoredAt(draft.savedAt);
+    if (!draft.submitted) scrollToQuestion.current = draft.currentQuestion;
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      let userId: string | null = null;
+      try {
+        const { data } = await supabase.auth.getSession();
+        userId = data.session?.user.id ?? null;
+      } catch {
+        userId = null;
+      }
+      if (cancelled || !userId) return;
+      const key = examDraftKey(userId);
+      const stored = readDraft(key, examDraftSchema);
+      if (stored) restoreDraft(stored);
+      setDraftKey(key);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // An exam counts as unfinished work until its results are in the history.
+  const examDraft = useMemo<ExamDraft | null>(() => {
+    if (questions.length === 0 || saved || examSessionId) return null;
+    return {
+      version: 1,
+      id: draftId,
+      savedAt: Date.now(),
+      questions: questions as unknown as ExamDraft["questions"],
+      answers,
+      overrides: studentOverrides,
+      currentQuestion,
+      deadline,
+      submitted,
+      timeExpired,
+      config: { lectureIds: examLectureIds, presentationIds: examPresentationIds, courseId: examCourseId, topic: examTopic, difficulty: examDifficulty, language: examLanguageUsed },
+      notes: { visual: visualNotice, question: questionNotice, coverage: coverageNote, sources: sourceNotices },
+      questionContinuation: storableContinuation(questionContinuation),
+      visualContinuation: storableContinuation(visualContinuation),
+    };
+  }, [questions, answers, studentOverrides, currentQuestion, deadline, submitted, timeExpired, saved, examSessionId, draftId, examLectureIds, examPresentationIds, examCourseId, examTopic, examDifficulty, examLanguageUsed, visualNotice, questionNotice, coverageNote, sourceNotices, questionContinuation, visualContinuation]);
+  const autosave = useAutosave(draftKey, examDraft);
+  const unfinished = examDraft !== null;
+
+  useEffect(() => {
+    if (scrollToQuestion.current === null || questions.length === 0) return;
+    const target = scrollToQuestion.current;
+    scrollToQuestion.current = null;
+    document.getElementById(`exam-question-${target}`)?.scrollIntoView?.({ block: "center" });
+  }, [questions.length, restoredAt]);
+
+  function abandonExam() {
+    setConfirmAbandon(false);
+    if (draftKey) clearDraft(draftKey);
+    resetExam();
+  }
+
   async function refreshHistory() {
     try {
       const data = await getExamSessions();
@@ -377,6 +477,7 @@ export function ExamPreparation() {
   }
 
   function openExamSession(session: Session) {
+    if (unfinished) return;
     const savedQuestions = session.questions as unknown as Question[];
 
     const storedAnswers = session.answers as unknown as {
@@ -606,6 +707,7 @@ export function ExamPreparation() {
     setQuestionContinuation(null);
     setQuestionNotice("");
     setDeadline(null); setRemainingSeconds(null); setTimeExpired(false); expiryHandled.current = false;
+    setExpiredAway(false); setRestoredAt(null); setCurrentQuestion(0); setDraftId("");
     setVisualNotice("");
     setVisualContinuation(null);
     setSourceNotices([]);
@@ -844,6 +946,7 @@ const { error: uploadError } = await supabase.storage
       setAnswers(new Array(result.questions.length).fill(""));
       setStudentOverrides(new Array(result.questions.length).fill(false));
       setExamSessionId(null);
+      setDraftId(newWorkId());
     } catch (err) {
       console.error("Generate mock exam error:", err);
       setError(
@@ -860,6 +963,7 @@ const { error: uploadError } = await supabase.storage
   function selectAnswer(index: number, answer: string) {
     if (submitted) return;
 
+    setCurrentQuestion(index);
     setAnswers((current) => {
       const updated = [...current];
       updated[index] = answer;
@@ -1000,9 +1104,10 @@ const { error: uploadError } = await supabase.storage
   }, [deadline, submitted, questions.length]);
 
   async function saveCompletedExam(completedAnswers: string[]) {
-    if (saving || saved || questions.length === 0) return;
+    if (savingRef.current || saved || questions.length === 0) return;
 
     try {
+      savingRef.current = true;
       setSaving(true);
       setError("");
 
@@ -1028,8 +1133,10 @@ const { error: uploadError } = await supabase.storage
       setSavedExamAnswers(savedAnswers);
       setReviewDraftAnswers(savedAnswers.map((item) => item.answer));
 
-      const result = await saveExamSession({
+      // Sent with this exam's own id, so repeating it after a dropped connection cannot save it twice.
+      const result = await retrySave(() => saveExamSession({
         data: {
+          ...(isWorkId(draftId) ? { clientId: draftId } : {}),
           courseId: examCourseId,
           lectureIds: examLectureIds,
           presentationIds: examPresentationIds,
@@ -1042,7 +1149,7 @@ const { error: uploadError } = await supabase.storage
             (answer) => answer.isCorrect,
           ).length,
         },
-      });
+      }));
 
       setExamSessionId(result.session.id);
       setSaved(true);
@@ -1050,9 +1157,10 @@ const { error: uploadError } = await supabase.storage
     } catch (err) {
       console.error("Save exam session error:", err);
       setError(
-        "Your results are available, but could not be saved. Please try again.",
+        "Your results are kept on this device, but could not be saved to your history. Check your connection and press Save results.",
       );
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   }
@@ -1682,10 +1790,29 @@ const { error: uploadError } = await supabase.storage
                     </p>
                   )}
                 </div>
-                <span className="badge">
-                  {answeredCount}/{questions.length} answered
-                </span>
+                <div className="flex flex-col items-end gap-2">
+                  <span className="badge">
+                    {answeredCount}/{questions.length} answered
+                  </span>
+                  <SaveStatus state={autosave.state} onRetry={autosave.retry} savedLabel="Answers saved on this device" />
+                </div>
               </div>
+
+              {restoredAt !== null && (
+                <div className="restore-note" role="status">
+                  <div>
+                    <p>
+                      <strong>Your unfinished exam was restored.</strong> Last saved {new Date(restoredAt).toLocaleString()}. Nothing has been submitted.
+                    </p>
+                    {expiredAway ? (
+                      <p>The time limit ran out while you were away. Your answers are kept — submit when you are ready. Unanswered questions will count as incorrect.</p>
+                    ) : deadline !== null ? (
+                      <p>The exam clock kept running while you were away.</p>
+                    ) : null}
+                  </div>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setRestoredAt(null)}>Dismiss</Button>
+                </div>
+              )}
 
               <div className="h-2 rounded-full bg-muted overflow-hidden mb-7">
                 <div
@@ -1732,7 +1859,8 @@ const { error: uploadError } = await supabase.storage
                 {questions.map((question, index) => (
                   <div
                     key={index}
-                    className="rounded-xl border p-4"
+                    id={`exam-question-${index}`}
+                    className="rounded-xl border p-4 scroll-mt-28"
                   >
                     <div className="flex justify-between items-center gap-3 mb-3">
                       <span className="eyebrow text-primary">
@@ -1780,8 +1908,9 @@ const { error: uploadError } = await supabase.storage
 
               <Button
                 className="w-full mt-6"
-                onClick={() => void submitExam()}
+                onClick={() => void submitExam(expiredAway)}
                 disabled={
+                  !expiredAway && (
                   answeredCount !== questions.length ||
                   questions.some(
                     (question, index) =>
@@ -1789,7 +1918,7 @@ const { error: uploadError } = await supabase.storage
                         question,
                         answers[index] ?? "",
                       ),
-                  )
+                  ))
                 }
               >
                 Submit Exam
@@ -1798,6 +1927,15 @@ const { error: uploadError } = await supabase.storage
               <p className="small text-center mt-3">
                 You won't be able to change your answers after submission.
               </p>
+
+              <div className="mt-5 pt-4 border-t text-center">
+                <p className="small mb-2">
+                  Your answers are saved on this device as you go, so you can reload or come back later and continue.
+                </p>
+                <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmAbandon(true)}>
+                  <X size={15} /> Abandon Exam
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="panel">
@@ -1813,8 +1951,15 @@ const { error: uploadError } = await supabase.storage
                 <p className="sub">
                   {saved
                     ? "Your results have been saved."
-                    : "Your results are ready."}
+                    : saving
+                      ? "Saving your results…"
+                      : "Your results are ready, but are not in your history yet."}
                 </p>
+                {!saved && !saving && (
+                  <Button type="button" variant="outline" className="mt-3" onClick={() => void saveCompletedExam(questions.map((_, index) => answers[index] ?? ""))}>
+                    <RefreshCw size={16} /> Save Results
+                  </Button>
+                )}
 
                 {examLanguageUsed && (
                   <p className="small mt-2">
@@ -2067,7 +2212,7 @@ const { error: uploadError } = await supabase.storage
 
               <Button
                 className="w-full mt-5"
-                onClick={resetExam}
+                onClick={() => (saved ? resetExam() : setConfirmAbandon(true))}
               >
                 <RefreshCw size={16} />
                 Create Another Exam
@@ -2088,6 +2233,9 @@ const { error: uploadError } = await supabase.storage
               </div>
               <span className="badge">{sessions.length} exams</span>
             </div>
+            {unfinished && sessions.length > 0 && (
+              <p className="small mb-4">Finish or abandon your current exam to open a past one.</p>
+            )}
 
             {historyLoading ? (
               <p className="sub text-sm">Loading exam history...</p>
@@ -2161,6 +2309,8 @@ const { error: uploadError } = await supabase.storage
                           type="button"
                           variant="outline"
                           className="w-full"
+                          disabled={unfinished}
+                          title={unfinished ? "Finish or abandon your current exam first" : undefined}
                           onClick={() => openExamSession(session)}
                         >
                           <History size={16} />
@@ -2175,6 +2325,24 @@ const { error: uploadError } = await supabase.storage
           </div>
         </>
       )}
+      <LeaveGuard
+        when={generating}
+        title="Leave while your exam is being created?"
+        text="The exam is still being written. If you leave now, it stops and you will need to generate it again."
+        leaveLabel="Leave"
+        stayLabel="Keep waiting"
+      />
+      <ConfirmDialog
+        open={confirmAbandon}
+        title={submitted ? "Discard these results?" : "Abandon this exam?"}
+        text={submitted
+          ? "These results are not in your exam history yet. If you continue, they are deleted from this device and cannot be recovered."
+          : "Your answers will be deleted from this device and nothing will be added to your exam history. This cannot be undone."}
+        confirmLabel={submitted ? "Discard Results" : "Abandon Exam"}
+        cancelLabel={submitted ? "Keep Results" : "Continue Exam"}
+        onConfirm={abandonExam}
+        onCancel={() => setConfirmAbandon(false)}
+      />
     </Shell>
   );
 }

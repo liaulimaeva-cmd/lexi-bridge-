@@ -10,6 +10,7 @@ const presentations = Array.from({ length: 20 }, (_, index) => ({
 }));
 const mocks = vi.hoisted(() => ({ generate: vi.fn(), prepare: vi.fn(), analyse: vi.fn() }));
 vi.mock("@/lib/academic.functions", () => ({ regenerateQuestionVisual: vi.fn() }));
+vi.mock("@/components/lexi/leave-guard", () => ({ LeaveGuard: () => null, ConfirmDialog: () => null }));
 vi.mock("@/components/lexi/shell", () => ({ Shell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock("@/lib/lectures.functions", () => ({
   getMyCourses: async () => [{ id: "course-1", name: "Microeconomics" }],

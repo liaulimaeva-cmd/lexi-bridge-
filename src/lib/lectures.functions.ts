@@ -1,4 +1,5 @@
 import { isShortLimit } from "@/lib/exam-pipeline";
+import { isWorkId } from "@/lib/work-drafts";
 
 import { geminiFetchWithKeys, type GeminiKeyPool } from "@/lib/gemini-client.server";
 import { loadGeminiKeys } from "@/lib/gemini-keys.server";
@@ -335,6 +336,7 @@ export const saveLecture = createServerFn({ method: "POST" })
         context: string;
       }[];
       courseId?: string | null;
+      clientId?: string;
     }) => {
       if (!data.title.trim()) {
         throw new Error("Please enter a lecture title.");
@@ -366,6 +368,7 @@ export const saveLecture = createServerFn({ method: "POST" })
               .slice(0, 500)
           : [],
         courseId: data.courseId?.trim() || null,
+        clientId: isWorkId(data.clientId) ? data.clientId : null,
       };
     },
   )
@@ -386,6 +389,7 @@ export const saveLecture = createServerFn({ method: "POST" })
     const { data: lecture, error } = await context.supabase
       .from("lectures")
       .insert({
+        ...(data.clientId ? { id: data.clientId } : {}),
         user_id: context.userId,
         title: data.title,
         lecture_language: data.lectureLanguage,
@@ -396,6 +400,17 @@ export const saveLecture = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
+
+    // The same recording sent twice (a retry after a dropped connection) is already saved.
+    if (error?.code === "23505" && data.clientId) {
+      const { data: existing } = await context.supabase
+        .from("lectures")
+        .select("id")
+        .eq("id", data.clientId)
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      if (existing) return { success: true, lectureId: existing.id, message: "Lecture saved successfully." };
+    }
 
     if (error) {
       console.error("Failed to save lecture:", error.message);

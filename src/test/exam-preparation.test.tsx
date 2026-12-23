@@ -4,6 +4,7 @@ import { ExamPreparation } from "@/components/lexi/exam-preparation";
 
 const mocks = vi.hoisted(() => ({ generate: vi.fn(), save: vi.fn(), regenerate: vi.fn() }));
 vi.mock("@/lib/academic.functions", () => ({ regenerateQuestionVisual: mocks.regenerate }));
+vi.mock("@/components/lexi/leave-guard", () => ({ LeaveGuard: () => null, ConfirmDialog: () => null }));
 vi.mock("@/components/lexi/shell", () => ({ Shell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock("@/lib/lectures.functions", () => ({ getMyCourses: async () => [], getMyLectures: async () => [], getMyPresentations: async () => [], uploadPresentation: vi.fn() }));
 vi.mock("@/lib/gemini.functions", () => ({ generateMockExam: mocks.generate }));

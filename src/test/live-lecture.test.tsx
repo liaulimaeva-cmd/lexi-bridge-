@@ -28,6 +28,7 @@ vi.mock("@deepgram/sdk", () => ({
   },
 }));
 vi.mock("@/lib/deepgram.functions", () => ({ getDeepgramTemporaryToken: mocks.token }));
+vi.mock("@/components/lexi/leave-guard", () => ({ LeaveGuard: () => null, ConfirmDialog: () => null }));
 vi.mock("@/components/lexi/shell", () => ({ Shell: ({ children }: { children: React.ReactNode }) => <main>{children}</main> }));
 vi.mock("@/components/lexi/language-preferences", () => ({
   useLanguagePreference: () => ({ nativeLanguage: "Korean" }),

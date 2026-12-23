@@ -1,7 +1,8 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { getAiPause, subscribeAiPause } from "@/lib/ai-pause";
-import { AlertCircle, Hourglass, Loader2, RefreshCw, Settings, type LucideIcon } from "lucide-react";
+import { AlertCircle, Check, Hourglass, Loader2, RefreshCw, Settings, type LucideIcon } from "lucide-react";
+import type { SaveState } from "@/hooks/use-autosave";
 import { Button } from "@/components/ui/button";
 import { aiFailureKindFromMessage, aiProgressHint } from "@/lib/ai-errors";
 
@@ -131,5 +132,22 @@ export function AiPauseNotice() {
         </p>
       </div>
     </div>
+  );
+}
+
+/** Autosave indicator: saving, saved, or a plain explanation with a retry when the device refused the save. */
+export function SaveStatus({ state, onRetry, savedLabel = "Saved on this device" }: { state: SaveState; onRetry?: () => void; savedLabel?: string }) {
+  if (state === "idle") return null;
+  return (
+    <span className={`save-status ${state}`} role="status" aria-live="polite">
+      {state === "saving" && <><Loader2 size={14} className="ai-spin" aria-hidden /> Saving…</>}
+      {state === "saved" && <><Check size={14} aria-hidden /> {savedLabel}</>}
+      {state === "error" && (
+        <>
+          <AlertCircle size={14} aria-hidden /> Not saved — this device's storage is full or blocked.
+          {onRetry && <button type="button" className="save-status-retry" onClick={onRetry}>Try again</button>}
+        </>
+      )}
+    </span>
   );
 }

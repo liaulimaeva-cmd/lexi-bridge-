@@ -1,5 +1,6 @@
 
 import { createServerFn } from "@tanstack/react-start";
+import { isWorkId } from "@/lib/work-drafts";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAuthClientMiddleware } from "@/lib/auth.functions";
 import type { Json } from "@/integrations/supabase/types";
@@ -339,6 +340,7 @@ export const saveExamSession = createServerFn({
       answers: Json[];
       totalQuestions: number;
       correctAnswers: number;
+      clientId?: string;
     }) => {
       const lectureIds = Array.isArray(data.lectureIds)
         ? [
@@ -422,6 +424,7 @@ export const saveExamSession = createServerFn({
         answers: data.answers,
         totalQuestions: data.totalQuestions,
         correctAnswers: data.correctAnswers,
+        clientId: isWorkId(data.clientId) ? data.clientId : null,
       };
     },
   )
@@ -493,6 +496,7 @@ export const saveExamSession = createServerFn({
       await context.supabase
         .from("exam_sessions")
         .insert({
+          ...(data.clientId ? { id: data.clientId } : {}),
           user_id: context.userId,
           course_id: data.courseId,
           lecture_ids: data.lectureIds,
@@ -509,6 +513,17 @@ current_correct_answers: data.correctAnswers,
   "id, course_id, lecture_ids, presentation_ids, topic, difficulty, total_questions, correct_answers, current_correct_answers, created_at",
 )
         .single();
+
+    // The same exam sent twice (a retry after a dropped connection) is already saved: return it.
+    if (saveError?.code === "23505" && data.clientId) {
+      const { data: existing } = await context.supabase
+        .from("exam_sessions")
+        .select("id, course_id, lecture_ids, presentation_ids, topic, difficulty, total_questions, correct_answers, current_correct_answers, created_at")
+        .eq("id", data.clientId)
+        .eq("user_id", context.userId)
+        .maybeSingle();
+      if (existing) return { success: true, session: existing };
+    }
 
     if (saveError) {
       console.error("Failed to save exam session:", saveError.message);

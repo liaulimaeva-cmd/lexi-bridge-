@@ -1,6 +1,10 @@
 import { continueAfterPause } from "@/lib/ai-pause";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { SaveStatus } from "./states";
+import { ConfirmDialog, LeaveGuard } from "./leave-guard";
+import { useAutosave } from "@/hooks/use-autosave";
+import { clearDraft, isWorkId, lectureDraftKey, lectureDraftSchema, newWorkId, readDraft, retrySave, type LectureDraft } from "@/lib/work-drafts";
 import type { ChangeEvent } from "react";
 import {
   Mic,
@@ -1107,6 +1111,14 @@ export function LiveLecture() {
   const [isSaving, setIsSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState("");
 
+  // An unsaved lecture is kept on this device: see src/lib/work-drafts.ts.
+  const [draftKey, setDraftKey] = useState<string | null>(null);
+  const [lectureWorkId, setLectureWorkId] = useState("");
+  const [restoredAt, setRestoredAt] = useState<number | null>(null);
+  const [confirmAction, setConfirmAction] = useState<"new" | "discard" | null>(null);
+  const elapsedRef = useRef(0);
+  elapsedRef.current = elapsedTime;
+
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
 
   const socketRef = useRef<
@@ -1137,6 +1149,68 @@ export function LiveLecture() {
 
   const transcriptScrollRef = useRef<HTMLDivElement | null>(null);
   const termsScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      let userId: string | null = null;
+      try {
+        const { data } = await supabase.auth.getSession();
+        userId = data.session?.user.id ?? null;
+      } catch {
+        userId = null;
+      }
+      if (cancelled || !userId) return;
+      const key = lectureDraftKey(userId);
+      const draft = readDraft(key, lectureDraftSchema);
+      // Never overwrite a recording that started before the saved copy was read.
+      if (draft && !recordingActiveRef.current && !transcriptRef.current) {
+        transcriptRef.current = draft.transcript;
+        academicTermsRef.current = draft.terms;
+        pendingTermsTextRef.current = draft.pendingTerms;
+        setTranscript(draft.transcript);
+        setAcademicTerms(draft.terms);
+        setElapsedTime(draft.elapsed);
+        setLectureTitle(draft.title);
+        setLectureTopic(draft.topic);
+        setSelectedCourseId(draft.courseId);
+        setLang(draft.language);
+        setLectureMode(draft.mode);
+        setLectureWorkId(draft.id);
+        // The microphone is never on after a reload: an interrupted recording comes back paused.
+        if (draft.state !== "stopped") {
+          pausedRef.current = true;
+          recordingActiveRef.current = true;
+          setIsRecording(true);
+          setIsPaused(true);
+        }
+        setRestoredAt(draft.savedAt);
+      }
+      setDraftKey(key);
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const lectureDraft = useMemo<LectureDraft | null>(() => {
+    if (!transcript.trim() || lectureId) return null;
+    return {
+      version: 1,
+      id: lectureWorkId,
+      savedAt: Date.now(),
+      title: lectureTitle,
+      topic: lectureTopic,
+      courseId: selectedCourseId,
+      language: lang,
+      mode: lectureMode,
+      transcript,
+      terms: academicTerms.map(({ term, translation, definition, context }) => ({ term, translation, definition, context })),
+      pendingTerms: pendingTermsTextRef.current,
+      elapsed: elapsedRef.current,
+      state: isRecording ? (isPaused ? "paused" : "recording") : "stopped",
+    };
+  }, [transcript, lectureId, lectureWorkId, lectureTitle, lectureTopic, selectedCourseId, lang, lectureMode, academicTerms, isRecording, isPaused]);
+  const autosave = useAutosave(draftKey, lectureDraft, 800);
+  const unsavedLecture = lectureDraft !== null;
 
   academicTermsRef.current = academicTerms;
   lectureTitleRef.current = lectureTitle;
@@ -1222,6 +1296,14 @@ export function LiveLecture() {
     const mediaRecorder = new MediaRecorder(stream, {
       mimeType,
     });
+
+    const audioTrack = stream.getTracks()[0];
+    if (audioTrack && typeof audioTrack.addEventListener === "function") {
+      audioTrack.addEventListener("ended", () => {
+        if (sessionId !== recordingSessionRef.current || streamRef.current !== stream) return;
+        markInterruptedRef.current("The microphone was stopped by the browser or the device. Your transcript is safe — press Resume to continue.");
+      });
+    }
 
     mediaRecorder.ondataavailable = (event) => {
       if (
@@ -1392,6 +1474,67 @@ export function LiveLecture() {
     }
   };
 
+  // The browser or system ended the microphone: say so instead of showing "Recording".
+  const markInterrupted = (message: string) => {
+    if (!recordingActiveRef.current || pausedRef.current) return;
+    pausedRef.current = true;
+    const recorder = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    try { if (recorder && recorder.state !== "inactive") recorder.stop(); } catch { /* already stopped */ }
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    setIsPaused(true);
+    setInterimTranscript("");
+    setConnectionStatus("interrupted");
+    setRecordingError(message);
+  };
+  const markInterruptedRef = useRef(markInterrupted);
+  markInterruptedRef.current = markInterrupted;
+
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState !== "visible" || !recordingActiveRef.current || pausedRef.current) return;
+      const recorder = mediaRecorderRef.current;
+      const tracks = streamRef.current?.getTracks() ?? [];
+      const micEnded = tracks.some((track) => track.readyState === "ended");
+      if (recorder && (recorder.state !== "recording" || micEnded)) {
+        markInterruptedRef.current("Recording stopped while this tab was in the background. Your transcript is safe — press Resume to continue.");
+      }
+    };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => { document.removeEventListener("visibilitychange", check); window.removeEventListener("focus", check); };
+  }, []);
+
+  const discardLecture = () => {
+    recordingSessionRef.current += 1;
+    pausedRef.current = false;
+    recordingActiveRef.current = false;
+    socketRef.current?.close();
+    socketRef.current = null;
+    transcriptRef.current = "";
+    pendingTermsTextRef.current = "";
+    academicTermsRef.current = [];
+    setTranscript("");
+    setInterimTranscript("");
+    setAcademicTerms([]);
+    setElapsedTime(0);
+    setIsRecording(false);
+    setIsPaused(false);
+    setTermsError("");
+    setRecordingError("");
+    setSaveMessage("");
+    setConnectionStatus("idle");
+    setRestoredAt(null);
+    setLectureWorkId("");
+    if (draftKey) clearDraft(draftKey);
+  };
+
+  const requestStart = () => {
+    if (unsavedLecture) setConfirmAction("new");
+    else void startRecording();
+  };
+
   const startRecording = async () => {
     const sessionId = recordingSessionRef.current + 1;
     recordingSessionRef.current = sessionId;
@@ -1409,6 +1552,8 @@ export function LiveLecture() {
       setElapsedTime(0);
       setIsPaused(false);
       setLectureId(null);
+      setLectureWorkId(newWorkId());
+      setRestoredAt(null);
       pendingTermsTextRef.current = "";
       setTermsError("");
       setConnectionStatus("connecting");
@@ -1589,8 +1734,10 @@ export function LiveLecture() {
       setIsSaving(true);
       setSaveMessage("");
 
-      const result = await saveLecture({
+      // Sent with this recording's own id, so repeating it after a dropped connection cannot save it twice.
+      const result = await retrySave(() => saveLecture({
         data: {
+          ...(isWorkId(lectureWorkId) ? { clientId: lectureWorkId } : {}),
           title: lectureTitle,
           lectureLanguage: lang,
           duration: elapsedTime,
@@ -1598,21 +1745,20 @@ export function LiveLecture() {
           academicTerms: lectureMode === "terms" ? academicTerms : [],
           courseId: selectedCourseId || null,
         },
-      });
+      }));
 
       if (!result.success) {
         throw new Error(result.message);
       }
 
       setLectureId(result.lectureId);
+      setRestoredAt(null);
       setSaveMessage("Lecture saved successfully!");
     } catch (error) {
       console.error("Save lecture error:", error);
 
       setSaveMessage(
-        error instanceof Error
-          ? error.message
-          : "Could not save the lecture.",
+        `${error instanceof Error ? error.message : "Could not save the lecture."} Your transcript is still kept on this device — check your connection and press Save Lecture again.`,
       );
     } finally {
       setIsSaving(false);
@@ -1770,9 +1916,34 @@ export function LiveLecture() {
               ? connectionStatus === "reconnecting"
                 ? "Reconnecting…"
                 : "Recording"
-              : "Not recording"}
+              : isSaving
+                ? "Saving…"
+                : unsavedLecture
+                  ? "Stopped · not saved yet"
+                  : lectureId
+                    ? "Saved"
+                    : "Not recording"}
         </span>
       </div>
+
+      {restoredAt !== null && (
+        <div className="restore-note" role="status">
+          <div>
+            <p>
+              <strong>Your unsaved lecture was restored.</strong> Last kept {new Date(restoredAt).toLocaleString()}.
+            </p>
+            <p>
+              {isRecording
+                ? "Recording stopped when this page was closed or left, so anything said since then was not captured. Press Resume to keep recording into the same lecture, or Stop and then Save Lecture."
+                : "It is not in your lectures yet. Add a title if needed and press Save Lecture."}
+            </p>
+          </div>
+          <div className="restore-actions">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setRestoredAt(null)}>Dismiss</Button>
+            <Button type="button" variant="outline" size="sm" onClick={() => setConfirmAction("discard")}>Discard</Button>
+          </div>
+        </div>
+      )}
 
       <div className="two-columns">
         <section className="panel">
@@ -1871,7 +2042,7 @@ export function LiveLecture() {
           />
 
           <div className="flex flex-wrap gap-3 mt-6">
-            <Button onClick={startRecording} disabled={isRecording || isAnalyzingTerms || Boolean(termsError)}>
+            <Button onClick={requestStart} disabled={isRecording || isAnalyzingTerms || Boolean(termsError)}>
               <Circle />
               Start Recording
             </Button>
@@ -1961,6 +2132,11 @@ export function LiveLecture() {
                     : "Transcript"}
                 </span>
               </div>
+              {unsavedLecture && (
+                <div className="px-3 py-1.5 border-b">
+                  <SaveStatus state={autosave.state} onRetry={autosave.retry} savedLabel="Transcript kept on this device until you save the lecture" />
+                </div>
+              )}
 
               <div
                 ref={transcriptScrollRef}
@@ -2072,6 +2248,27 @@ export function LiveLecture() {
         )}
       </section>
 )}
+      <LeaveGuard
+        when={isRecording && !isPaused}
+        title="Leave while recording?"
+        text="Recording stops if you leave this page. The transcript so far is kept on this device and will be here when you come back, but anything said while you are away will not be captured."
+        leaveLabel="Stop and Leave"
+        stayLabel="Keep Recording"
+      />
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={confirmAction === "new" ? "Start a new recording?" : "Discard this lecture?"}
+        text="The current lecture has not been saved. Its transcript and terms will be deleted from this device and cannot be recovered."
+        confirmLabel={confirmAction === "new" ? "Discard and Start New" : "Discard Lecture"}
+        cancelLabel="Keep Lecture"
+        onConfirm={() => {
+          const action = confirmAction;
+          setConfirmAction(null);
+          if (action === "new") void startRecording();
+          else discardLecture();
+        }}
+        onCancel={() => setConfirmAction(null)}
+      />
     </Shell>
   );
 }

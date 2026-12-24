@@ -43,7 +43,7 @@ use the editor.
 - Cache AI analyses with a source signature (`sourceSignature`) in their own owner-only table and regenerate only when the inputs change.
 - Transcript timestamps are estimated from text position and lecture duration because no word timings are stored; always label them as approximate.
 - Every Gemini request goes through `geminiFetchWithKeys` with the pool from `loadGeminiKeys`; failure kinds, retry timing and student messages live in browser-safe `src/lib/ai-errors.ts`.
-- Async screens use `LoadingState`, `EmptyState`, `ErrorState` and `AiProgress` from `src/components/lexi/states.tsx`; this keeps loading, empty, error and retry behaviour identical everywhere.
+- Async screens use the shared states in `src/components/lexi/states.tsx` so loading, empty, error and retry behave identically.
 - The workspace menu is data in `src/lib/navigation.ts`; every screen appears there exactly once (tested), and regrouping never changes a URL.
 - Overview reads only through `getOverview` and the pure `buildOverview` in `src/lib/overview.ts`; it shows empty states, never sample values.
 - Colours come from the tokens in `src/styles.css`; Tailwind's pink and purple scales and the `tint-N` course/branch tints are defined there, so do not add raw hex colours to components.
@@ -63,3 +63,4 @@ use the editor.
 - Ask Lexi is one tutor (`src/lib/ask-lexi.ts`, `components/lexi/ask-lexi.tsx`, server `askLexi`); screens join via `useLexiPage`/`AskLexiButton` only, and `LEXI_LIMITS` caps cost per message.
 - Exam question count is a requirement: the server tops up only missing questions (`moreQuestions`), drops near-duplicates, and a short exam shows "Continue generating".
 - Setup step state is the `ai_setup_done` user-metadata flag (`src/lib/onboarding.ts`), enforced in `_authenticated/route.tsx`; no table.
+- Unfinished exams and unsaved live lectures are per-user device drafts (`src/lib/work-drafts.ts`); final saves send the draft id as `clientId` so retries never duplicate.
